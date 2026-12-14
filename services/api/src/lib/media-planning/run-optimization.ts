@@ -2,7 +2,6 @@ import type { PrismaClient } from "@prisma/client";
 import {
   inventoryTypeBucket,
   INVENTORY_HOLD_TTL_MINUTES,
-  isSkyarcCatalogSite,
   isPremiumPlanningSite,
   DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
   slotOccupancy,
@@ -63,6 +62,8 @@ export interface InventoryRow {
       state?: string | null;
       skyarcCommercialJson?: unknown;
       skyarcSiteCode?: string | null;
+      /** Owner of the site; INTERNAL means Skyarc's own inventory. */
+      organization?: { type: string } | null;
       attributes: Array<{ key: string; valueJson: unknown }>;
       scores: Array<{
         overallScore: number;
@@ -122,7 +123,7 @@ export function buildOptimizerCandidates(
         road: location.road,
         inventoryType: inv.inventoryType ?? null,
         goalFit: site && goal ? scoreGoalFit(site, goal).score : undefined,
-        skyarcCatalog: isSkyarcCatalogSite(location.skyarcSiteCode),
+        skyarcOwned: location.organization?.type === "INTERNAL",
         premiumSite: isPremiumPlanningSite({
           inventoryType: inv.inventoryType,
           skyarcCommercialJson: location.skyarcCommercialJson,
@@ -139,6 +140,7 @@ const inventoryPlanningInclude = {
       location: {
         include: {
           attributes: true,
+          organization: { select: { type: true } },
           scores: { orderBy: { computedAt: "desc" as const }, take: 1 },
         },
       },
@@ -476,7 +478,7 @@ export async function runMediaPlanOptimization(
     totalBudget: constraints.totalBudget,
     maxLocations,
     minLocations: Math.min(3, maxLocations),
-    minSkyarcBudgetMixPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
+    skyarcBudgetTargetPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
   });
 
   if (optimized.items.length === 0) {
@@ -914,7 +916,7 @@ export async function buildMediaPlanFromSelection(
       totalBudget: input.totalBudget,
       maxLocations: selected.length,
       minLocations: selected.length,
-      minSkyarcBudgetMixPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
+      skyarcBudgetTargetPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
     });
     if (fitted.items.length === 0) {
       return {
