@@ -79,29 +79,35 @@ function EmbeddedBriefLayers({ brief }: { brief?: CampaignSummaryBrief | null })
         </p>
       </div>
 
-      <div>
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
-          <Users className="h-3.5 w-3.5 text-primary" />
-          Who
-        </p>
-        <ChipList items={brief?.targetAudience} />
-      </div>
+      {brief?.targetAudience?.length ? (
+        <div>
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+            <Users className="h-3.5 w-3.5 text-primary" />
+            Who
+          </p>
+          <ChipList items={brief.targetAudience} />
+        </div>
+      ) : null}
 
-      <div className="space-y-3 border-t border-primary/10 pt-3">
+      <div className="space-y-3">
+        {brief?.geographicFocus?.length ? (
         <div>
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
             <MapPin className="h-3.5 w-3.5 text-primary" />
             Where
           </p>
-          <ChipList items={brief?.geographicFocus} />
+          <ChipList items={brief.geographicFocus} />
         </div>
+        ) : null}
+        {brief?.preferredFormats?.length ? (
         <div>
           <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
             <Layers className="h-3.5 w-3.5 text-primary" />
             Formats
           </p>
-          <ChipList items={brief?.preferredFormats} premiumCheck={isPremiumFormat} />
+          <ChipList items={brief.preferredFormats} premiumCheck={isPremiumFormat} />
         </div>
+        ) : null}
       </div>
 
       {hasMore ? (

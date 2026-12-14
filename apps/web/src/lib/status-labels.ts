@@ -4,6 +4,7 @@
  */
 export interface StatusLabel {
   label: string;
+  short: "Confirmed" | "Unavailable" | "Waiting";
   className: string;
 }
 
@@ -12,11 +13,11 @@ const AWAITING = "Awaiting confirmation";
 export function siteConfirmation(status?: string | null): StatusLabel {
   switch ((status ?? "PENDING").toUpperCase()) {
     case "APPROVED":
-      return { label: "Confirmed", className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
+      return { label: "Confirmed", short: "Confirmed", className: "border-emerald-200 bg-emerald-50 text-emerald-800" };
     case "REJECTED":
-      return { label: "Not available", className: "border-rose-200 bg-rose-50 text-rose-800" };
+      return { label: "Not available", short: "Unavailable", className: "border-rose-200 bg-rose-50 text-rose-800" };
     default:
-      return { label: AWAITING, className: "border-amber-200 bg-amber-50 text-amber-900" };
+      return { label: AWAITING, short: "Waiting", className: "border-amber-200 bg-amber-50 text-amber-900" };
   }
 }
 

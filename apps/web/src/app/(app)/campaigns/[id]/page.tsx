@@ -461,10 +461,6 @@ export default function CampaignDetailPage() {
             <div className="flex flex-wrap items-start gap-4">
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-bold text-slate-900">Generate plan</h2>
-                <p className="mt-1 text-sm text-muted">
-                  Build a media plan from available inventory for this budget and flight, then
-                  export PDF or Excel.
-                </p>
                 <ul className="mt-3 space-y-1 text-sm text-slate-700">
                   <li>
                     {budget > 0 ? "✓" : "○"} Budget {budget > 0 ? formatInr(budget) : "not set"}
@@ -515,11 +511,6 @@ export default function CampaignDetailPage() {
               <h2 className="text-base font-bold text-slate-900">
                 {isSiteRequest ? "Request plans" : "Media plans"}
               </h2>
-              <p className="mt-0.5 text-sm text-muted">
-                {adtechBooking
-                  ? "Open a plan to curate sites. Setting a current plan reserves its sites — it does not start the campaign."
-                  : "Open a plan to curate sites. Set as current plan chooses the pack — Mark live is a separate step when you are ready to launch."}
-              </p>
             </div>
             <div>
               {plans.length === 0 ? (

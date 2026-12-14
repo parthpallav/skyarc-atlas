@@ -4,24 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Layers,
-  MapPin,
-  Megaphone,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin, Megaphone, Pencil, Plus, Search, Trash2, X, Target } from "lucide-react";
+import { Fact } from "@/components/fact";
 import { createWebApiClient } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
 import { CampaignCardSkeleton } from "@/components/ui/skeleton";
 import { usePermissions } from "@/hooks/use-permissions";
 import { formatDateIn, durationDaysBetweenIso } from "@/lib/dates";
-import { formatInr, formatInrCompact } from "@/lib/format";
+import { formatInr } from "@/lib/format";
 import { ConfirmModal } from "@/components/confirm-modal";
 
 type ListFilter = "ALL" | "LIVE" | "DRAFT";
@@ -206,7 +196,6 @@ export default function CampaignsPage() {
     <div className="space-y-4 pb-16 sm:pb-8">
       <PageHeader
         title="Campaigns"
-        description="Briefs, flight dates, and media plans — site requests live under Requests"
         action={
           <div className="flex flex-wrap items-center gap-1.5">
             <Link href="/requests" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
@@ -407,40 +396,18 @@ export default function CampaignsPage() {
                     <p className="mt-3 line-clamp-2 text-sm text-slate-600">{brief.objective}</p>
                   ) : null}
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <CalendarDays className="h-3 w-3" />
-                        Flight
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {flightLabel(campaign.startDate, campaign.endDate)}
-                      </p>
-                      {days ? (
-                        <p className="text-[11px] text-muted">{days} days</p>
-                      ) : null}
-                    </div>
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <Layers className="h-3 w-3" />
-                        Plan
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {campaign._count?.mediaPlans ?? 0}{" "}
-                        {(campaign._count?.mediaPlans ?? 0) === 1 ? "plan" : "plans"}
-                      </p>
-                      {campaign.latestPlan ? (
-                        <p className="text-[11px] text-muted">
-                          {campaign.latestPlan.siteCount}{" "}
-                          {campaign.latestPlan.siteCount === 1 ? "site" : "sites"}
-                          {budget != null ? ` · ${formatInrCompact(budget)}` : ""}
-                        </p>
-                      ) : budget != null ? (
-                        <p className="text-[11px] text-muted">{formatInr(budget)}</p>
-                      ) : (
-                        <p className="text-[11px] text-muted">No plan yet</p>
-                      )}
-                    </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-800">
+                    <Fact icon={CalendarDays} label="Campaign dates">
+                      {flightLabel(campaign.startDate, campaign.endDate)}
+                    </Fact>
+                    {campaign.latestPlan ? (
+                      <Fact icon={MapPin} label="Sites in the latest plan">
+                        {campaign.latestPlan.siteCount}
+                      </Fact>
+                    ) : null}
+                    {budget != null ? (
+                      <Fact icon={Target} label="Budget">{formatInr(budget)} budget</Fact>
+                    ) : null}
                   </div>
 
                   {markets.length > 0 ? (

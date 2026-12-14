@@ -398,10 +398,11 @@ export default function LocationDetailPage() {
     isInternal &&
     skyarcCommercialView?.clientRateAmount == null &&
     vendorRateFromApi != null;
-  const ratePeriod =
+  const ratePeriod = (
     skyarcCommercialView?.ratePeriod?.toLowerCase() ??
     commercialView?.ratePeriod?.toLowerCase() ??
-    "mo";
+    "month"
+  ).replace(/^monthly$/, "month");
 
   const destinationMode = isClient ? ("plan" as const) : ("request" as const);
   const canOpenDestination = isClient || isNetworkSite || isInternal;
@@ -476,15 +477,17 @@ export default function LocationDetailPage() {
       {/* ── Composition: media + identity (not a long card stack) ── */}
       <section className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-card">
         <div className="grid lg:grid-cols-[1.15fr_1fr]">
-          <div className="relative min-h-[240px] bg-slate-100 lg:min-h-[420px]">
+          <div className="flex flex-col">
+          <div className="relative min-h-[240px] flex-1 bg-slate-100 lg:min-h-[420px]">
             <ImageGallery
               images={galleryImages}
               altPrefix={String(location.name)}
               illustrationSeed={id}
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent p-4 pt-16 lg:hidden">
-              <p className="font-mono text-[11px] font-bold text-white/90">{skyarcCode}</p>
-              <h1 className="text-xl font-semibold text-white">{String(location.name ?? roadLabel)}</h1>
+          </div>
+            <div className="px-5 pt-4 lg:hidden">
+              <p className="font-mono text-[11px] font-bold text-primary">{skyarcCode}</p>
+              <h1 className="text-xl font-semibold text-slate-900">{String(location.name ?? roadLabel)}</h1>
             </div>
           </div>
 

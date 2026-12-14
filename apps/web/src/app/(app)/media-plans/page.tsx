@@ -1,18 +1,10 @@
 "use client";
 
-import { awaitingText } from "@/lib/status-labels";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Layers,
-  MapPin,
-  PanelsTopLeft,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Search, X, Wallet, Clock3 } from "lucide-react";
+import { Fact } from "@/components/fact";
 import { createWebApiClient } from "@/lib/api";
 import { formatInr } from "@/lib/format";
 import { formatDateIn } from "@/lib/dates";
@@ -140,11 +132,6 @@ export default function MediaPlansPage() {
     <div className="space-y-4 pb-16 sm:pb-8">
       <PageHeader
         title="Media Plans"
-        description={
-          isVendor
-            ? "Priced plans on your inventory after request approval"
-            : "Proposed mixes and priced packs — site requests live under Requests"
-        }
         action={
           <div className="flex flex-wrap items-center gap-1.5">
             <Link href="/requests" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
@@ -312,38 +299,19 @@ export default function MediaPlansPage() {
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-violet-300 transition-colors group-hover:text-primary" />
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <Layers className="h-3 w-3" />
-                        Sites
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {siteCount} {siteCount === 1 ? "site" : "sites"}
-                        {(plan.pendingVendorItemCount ?? 0) > 0
-                          ? ` · ${awaitingText(plan.pendingVendorItemCount ?? 0)}`
-                          : null}
-                      </p>
-                      <p className="text-[11px] text-muted">
-                        {plan.allocatedTotal != null
-                          ? `${formatInr(plan.allocatedTotal)} planned`
-                          : "Priced on approval"}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <CalendarDays className="h-3 w-3" />
-                        Flight
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {flightLabel(plan.campaign?.startDate, plan.campaign?.endDate)}
-                      </p>
-                      {plan.totalBudget != null ? (
-                        <p className="text-[11px] text-muted">Budget {formatInr(plan.totalBudget)}</p>
-                      ) : (
-                        <p className="text-[11px] text-muted">Open to refine</p>
-                      )}
-                    </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-800">
+                    <Fact icon={MapPin} label="Sites">{siteCount}</Fact>
+                    {plan.allocatedTotal != null ? (
+                      <Fact icon={Wallet} label="Planned spend">{formatInr(plan.allocatedTotal)}</Fact>
+                    ) : null}
+                    <Fact icon={CalendarDays} label="Campaign dates">
+                      {flightLabel(plan.campaign?.startDate, plan.campaign?.endDate)}
+                    </Fact>
+                    {(plan.pendingVendorItemCount ?? 0) > 0 ? (
+                      <Fact icon={Clock3} label="Sites awaiting confirmation" className="text-amber-700">
+                        {plan.pendingVendorItemCount}
+                      </Fact>
+                    ) : null}
                   </div>
                 </Link>
               </article>

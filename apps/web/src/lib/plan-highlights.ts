@@ -35,14 +35,13 @@ export function planHighlights(input: {
     items.map((item) => item.location?.road?.trim().toLowerCase()).filter(Boolean)
   ).size;
 
-  const formats = (["hoarding", "digital", "kiosk", "other"] as const)
+  const formatCounts = (["hoarding", "digital", "kiosk", "other"] as const)
     .map((bucket) => ({
       bucket,
       count: items.filter((item) => inventoryTypeBucket(item.inventoryType) === bucket).length,
     }))
-    .filter((row) => row.count > 0)
-    .map((row) => `${row.count} ${row.bucket}`)
-    .join(", ");
+    .filter((row) => row.count > 0);
+  const formats = formatCounts.map((row) => `${row.count} ${row.bucket}`).join(", ");
 
   const scored = items.filter((item) => (item.skyarcIndex?.overallScore ?? 0) > 0);
   const score = (item: HighlightItem) => item.skyarcIndex!.overallScore!;
@@ -60,6 +59,9 @@ export function planHighlights(input: {
     ]
       .filter(Boolean)
       .join(" · "),
+    siteCount: items.length,
+    corridors,
+    formatCounts,
     unused,
     overBy: budget > 0 ? Math.max(0, allocated - budget) : 0,
     roomForMore: countAffordable(

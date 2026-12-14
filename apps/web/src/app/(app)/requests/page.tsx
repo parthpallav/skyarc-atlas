@@ -43,9 +43,9 @@ interface RequestRow {
   _count?: { items: number };
 }
 
-function requestStatusMeta(row: RequestRow) {
+function requestStatusMeta(row: RequestRow, gaps: boolean) {
   if (
-    showJourneyGaps() &&
+    gaps &&
     (row.needsVendorAction ||
       (row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) > 0))
   ) {
@@ -80,8 +80,8 @@ function flightLabel(start?: string | null, end?: string | null) {
   return a || b || "Dates not set";
 }
 
-function isActionableRequestRow(row: RequestRow) {
-  if (!showJourneyGaps()) {
+function isActionableRequestRow(row: RequestRow, gaps: boolean) {
+  if (!gaps) {
     return (
       Boolean(row.isSiteRequest) ||
       row.status === "DRAFT" ||
@@ -98,21 +98,21 @@ function isActionableRequestRow(row: RequestRow) {
   );
 }
 
-function isPendingAction(row: RequestRow) {
-  if (!showJourneyGaps()) return row.status === "DRAFT";
+function isPendingAction(row: RequestRow, gaps: boolean) {
+  if (!gaps) return row.status === "DRAFT";
   return (
     row.status === "DRAFT" ||
     (row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) > 0)
   );
 }
 
-function matchesFilter(row: RequestRow, filter: ListFilter) {
+function matchesFilter(row: RequestRow, filter: ListFilter, gaps: boolean) {
   if (filter === "ALL") return true;
   if (filter === "PENDING") {
-    return showJourneyGaps() ? isPendingAction(row) : row.status === "DRAFT";
+    return gaps ? isPendingAction(row, gaps) : row.status === "DRAFT";
   }
   if (filter === "APPROVED") {
-    return showJourneyGaps()
+    return gaps
       ? row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) === 0
       : row.status === "APPROVED";
   }
@@ -122,21 +122,23 @@ function matchesFilter(row: RequestRow, filter: ListFilter) {
 
 export default function RequestsPage() {
   const { isVendor, isInternal } = usePermissions();
+  // Media owners must always see plan sites waiting on them.
+  const gaps = isVendor || showJourneyGaps();
   const [searchTerm, setSearchTerm] = useState("");
-  const [listFilter, setListFilter] = useState<ListFilter>(showJourneyGaps() ? "PENDING" : "ALL");
+  const [listFilter, setListFilter] = useState<ListFilter>(gaps ? "PENDING" : "ALL");
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["site-requests", searchTerm],
+    queryKey: ["site-requests", searchTerm, gaps],
     queryFn: async () => {
       const client = createWebApiClient();
       const result = await client.listMediaPlans(1, 100, searchTerm.trim() || undefined);
-      return (result.data as RequestRow[]).filter(isActionableRequestRow);
+      return (result.data as RequestRow[]).filter((row) => isActionableRequestRow(row, gaps));
     },
     // Near real-time: pick up vendor/admin approvals without a full refresh
     refetchInterval: (query) => {
       const rows = query.state.data as RequestRow[] | undefined;
-      const pending = showJourneyGaps()
-        ? (rows?.some((r) => isPendingAction(r)) ?? false)
+      const pending = gaps
+        ? (rows?.some((r) => isPendingAction(r, gaps)) ?? false)
         : (rows?.some((r) => r.status === "DRAFT") ?? false);
       return pending ? 12_000 : false;
     },
@@ -144,20 +146,20 @@ export default function RequestsPage() {
 
   const rows = data ?? [];
   const requests = useMemo(
-    () => rows.filter((r) => matchesFilter(r, listFilter)),
-    [rows, listFilter]
+    () => rows.filter((r) => matchesFilter(r, listFilter, gaps)),
+    [rows, listFilter, gaps]
   );
 
   const stats = useMemo(() => {
-    const pending = rows.filter((r) => isPendingAction(r)).length;
+    const pending = rows.filter((r) => isPendingAction(r, gaps)).length;
     const approved = rows.filter((r) =>
-      showJourneyGaps()
+      gaps
         ? r.status === "APPROVED" && (r.pendingVendorItemCount ?? 0) === 0
         : r.status === "APPROVED"
     ).length;
     const rejected = rows.filter((r) => r.status === "REJECTED").length;
     return { total: rows.length, pending, approved, rejected };
-  }, [rows]);
+  }, [rows, gaps]);
 
   const filters: { id: ListFilter; label: string; count?: number }[] = [
     { id: "PENDING", label: "Needs action", count: stats.pending },
@@ -170,13 +172,6 @@ export default function RequestsPage() {
     <div className="space-y-4 pb-16 sm:pb-8">
       <PageHeader
         title="Site Requests"
-        description={
-          isVendor
-            ? "Inbound asks on your inventory — including current-plan lines still waiting on you"
-            : isInternal
-              ? "Sites you asked for, and plan sites still awaiting confirmation"
-              : "Sites you asked to reserve from the site list."
-        }
         action={
           <Link href="/locations" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
             <MapPin className="h-4 w-4 text-primary" />
@@ -303,10 +298,10 @@ export default function RequestsPage() {
       {!isLoading && !error && requests.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {requests.map((row) => {
-            const status = requestStatusMeta(row);
+            const status = requestStatusMeta(row, gaps);
             const siteCount = row._count?.items ?? 0;
             const href =
-              showJourneyGaps() &&
+              gaps &&
               row.status === "APPROVED" &&
               (row.pendingVendorItemCount ?? 0) > 0
                 ? `/campaigns/${row.campaignId}/plans/${row.id}`

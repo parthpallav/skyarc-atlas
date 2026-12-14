@@ -704,7 +704,7 @@ export default function LocationsPage() {
                 setSearchTerm(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Search name, Skyarc ID, vendor code…"
+              placeholder="Search name, road or site ID…"
               className="w-full rounded-lg border border-violet-200 bg-white py-2 pl-8 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-primary/25"
             />
             {searchTerm ? (

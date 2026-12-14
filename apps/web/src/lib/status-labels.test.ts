@@ -9,6 +9,12 @@ describe("siteConfirmation", () => {
     expect(siteConfirmation("REJECTED").label).toBe("Not available");
   });
 
+  it("has a one-word form for small spaces", () => {
+    expect(siteConfirmation("PENDING").short).toBe("Waiting");
+    expect(siteConfirmation("APPROVED").short).toBe("Confirmed");
+    expect(siteConfirmation("REJECTED").short).toBe("Unavailable");
+  });
+
   it("never shows internal role words", () => {
     for (const status of ["PENDING", "APPROVED", "REJECTED", "other"]) {
       expect(siteConfirmation(status).label).not.toMatch(/vendor/i);

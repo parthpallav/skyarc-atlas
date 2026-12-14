@@ -49,7 +49,7 @@ export function CampaignBrandAccess({
         ))}
       </select>
       <span className="text-muted-foreground">
-        The brand can view this campaign, its plans and pricing.
+        Can view plans and prices
       </span>
       {share.isError ? (
         <span role="alert" className="text-destructive">
