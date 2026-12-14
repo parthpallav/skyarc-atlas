@@ -8,6 +8,7 @@ describe("formatDeadline", () => {
     expect(formatDeadline("2026-12-14T12:30:00Z", now)).toContain("in 30 min");
     expect(formatDeadline("2026-12-14T13:00:00Z", now)).toContain("in 1 hour");
     expect(formatDeadline("2026-12-17T12:00:00Z", now)).toContain("in 3 days");
+    expect(formatDeadline("2026-12-17T11:58:00Z", now)).toContain("in 3 days");
   });
 
   it("flags a passed deadline", () => {

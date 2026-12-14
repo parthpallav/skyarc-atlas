@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { createWebApiClient } from "@/lib/api";
-import { formatInr, formatInrCompact } from "@/lib/format";
+import { formatInr } from "@/lib/format";
 import { formatDateIn } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { showJourneyGaps } from "@/lib/feature-flags";
@@ -27,6 +27,7 @@ interface MediaPlanListRow {
   name: string;
   status: string;
   totalBudget: number | null;
+  allocatedTotal?: number | null;
   createdAt: string;
   campaignId: string;
   canApprove?: boolean;
@@ -323,9 +324,9 @@ export default function MediaPlansPage() {
                           : null}
                       </p>
                       <p className="text-[11px] text-muted">
-                        {plan.totalBudget != null
-                          ? formatInrCompact(plan.totalBudget)
-                          : "Budget TBD"}
+                        {plan.allocatedTotal != null
+                          ? `${formatInr(plan.allocatedTotal)} planned`
+                          : "Priced on approval"}
                       </p>
                     </div>
                     <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
@@ -337,7 +338,7 @@ export default function MediaPlansPage() {
                         {flightLabel(plan.campaign?.startDate, plan.campaign?.endDate)}
                       </p>
                       {plan.totalBudget != null ? (
-                        <p className="text-[11px] text-muted">{formatInr(plan.totalBudget)}</p>
+                        <p className="text-[11px] text-muted">Budget {formatInr(plan.totalBudget)}</p>
                       ) : (
                         <p className="text-[11px] text-muted">Open to refine</p>
                       )}

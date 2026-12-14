@@ -158,11 +158,11 @@ export function SidebarNav({
             </div>
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-1">
-                  <p className="text-sm font-semibold text-skyarc-on-dark truncate leading-tight group-hover:text-white transition-colors">
+                <div className="flex flex-col items-start gap-0.5">
+                  <p className="max-w-full text-sm font-semibold text-skyarc-on-dark truncate leading-tight group-hover:text-white transition-colors">
                     {user.name}
                   </p>
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-primary bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded shrink-0">
+                  <span className="text-[10px] font-medium uppercase tracking-wider text-primary bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded max-w-full truncate">
                     {roleLabel(user.role)}
                   </span>
                 </div>

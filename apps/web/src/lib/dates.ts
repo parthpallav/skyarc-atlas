@@ -97,5 +97,5 @@ export function formatDeadline(value: string | Date, now: Date = new Date()): st
   if (minutes < 60) return `${stamp} · in ${minutes} min`;
   const hours = Math.floor(minutes / 60);
   if (hours < 48) return `${stamp} · in ${hours} ${hours === 1 ? "hour" : "hours"}`;
-  return `${stamp} · in ${Math.floor(hours / 24)} days`;
+  return `${stamp} · in ${Math.round(hours / 24)} days`;
 }

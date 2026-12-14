@@ -90,3 +90,8 @@ export function proposalTotals(amounts: number[], gstPercent = GST_PERCENT) {
   const gst = Math.round((subtotal * gstPercent) / 100);
   return { subtotal, gstPercent, gst, total: subtotal + gst };
 }
+
+/** What a plan actually spends: the sum of its stored site rates. */
+export function plannedSpend(items: ReadonlyArray<{ budgetAllocated: unknown }>): number {
+  return items.reduce((sum, item) => sum + Math.round(Number(item.budgetAllocated ?? 0)), 0);
+}

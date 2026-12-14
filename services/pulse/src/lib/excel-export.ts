@@ -3,6 +3,12 @@ import type { AtlasMediaPlan } from "./atlas-client.js";
 
 const GST_PERCENT = 18;
 
+/** "BUS_SHELTER" -> "Bus shelter", so clients never see database codes. */
+function readableFormat(code?: string | null): string {
+  const words = (code ?? "").toLowerCase().replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export async function buildMediaPlanWorkbook(plan: AtlasMediaPlan): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Skyarc Atlas Pulse";
@@ -49,7 +55,7 @@ export async function buildMediaPlanWorkbook(plan: AtlasMediaPlan): Promise<Buff
       code: item.location?.skyarcSiteCode ?? "",
       name: item.location?.name ?? "",
       road: item.location?.road ?? "",
-      format: item.inventoryType ?? "",
+      format: readableFormat(item.inventoryType),
       rate,
     });
   }

@@ -29,6 +29,12 @@ type CommitmentSummary = {
   disclaimer?: string;
 };
 
+/** "PENDING_VENDOR_APPROVAL" -> "Pending vendor approval". */
+function statusLabel(code: string): string {
+  const words = code.toLowerCase().replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function CampaignCommitmentPanel({
   campaignId,
   canEdit,
@@ -137,8 +143,8 @@ export function CampaignCommitmentPanel({
                 className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2"
               >
                 <div className="flex flex-wrap justify-between gap-2">
-                  <span className="font-medium text-slate-900">{c.status}</span>
-                  <span className="text-xs text-muted">Execution: {c.executionStatus}</span>
+                  <span className="font-medium text-slate-900">{statusLabel(c.status)}</span>
+                  <span className="text-xs text-muted">Execution: {statusLabel(c.executionStatus)}</span>
                 </div>
                 <p className="mt-1 text-xs text-muted">
                   {c.items.length} item(s)

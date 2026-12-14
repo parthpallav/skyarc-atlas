@@ -34,6 +34,7 @@ interface MediaPlanRow {
   name: string;
   status: string;
   totalBudget: string | number;
+  allocatedTotal?: number | null;
   createdAt: string;
   isPrimary?: boolean;
   isRequestDraft?: boolean;
@@ -313,7 +314,9 @@ export default function CampaignDetailPage() {
               </span>
             </div>
             <p className="mt-0.5 text-xs text-muted">
-              {plan._count?.items ?? 0} sites · {formatInr(Number(plan.totalBudget) || 0)}
+              {plan._count?.items ?? 0} sites
+              {plan.allocatedTotal != null ? ` · ${formatInr(plan.allocatedTotal)} planned` : ""}
+              {plan.totalBudget != null ? ` · budget ${formatInr(Number(plan.totalBudget))}` : ""}
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary">

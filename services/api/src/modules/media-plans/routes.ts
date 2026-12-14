@@ -39,7 +39,10 @@ import {
   redactBriefForSiteOwner,
   restrictPlanToSiteOwner,
 } from "../../lib/media-planning/campaign-access.js";
-import { flightPriceForInventory } from "../../lib/media-planning/rates.js";
+import {
+  flightPriceForInventory,
+  plannedSpend,
+} from "../../lib/media-planning/rates.js";
 import { syncCampaignLifecycle } from "../../lib/media-planning/campaign-lifecycle.js";
 import {
   evaluateCampaignActivationReadiness,
@@ -636,6 +639,7 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
         mediaPlans: {
           include: {
             _count: { select: { items: true } },
+            items: { select: { budgetAllocated: true } },
           },
           orderBy: { createdAt: "desc" },
         },
@@ -687,8 +691,12 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       canEdit:
         canMutateCampaign(request.user, campaign) &&
         !campaignPlanningLockedForApi(campaign.lifecycleStatus),
-      mediaPlans: visiblePlans.map((plan) => ({
+      mediaPlans: visiblePlans.map(({ items, ...plan }) => ({
         ...plan,
+        allocatedTotal:
+          siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
+            ? null
+            : plannedSpend(items),
         isPrimary: primaryPlan?.id === plan.id,
         isRequestDraft:
           plan.status === "DRAFT" &&
@@ -1641,6 +1649,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           items: {
             select: {
               approvalStatus: true,
+              budgetAllocated: true,
               inventory: {
                 select: {
                   screen: { select: { location: { select: { organizationId: true } } } },
@@ -1689,6 +1698,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               : plan.totalBudget != null
                 ? Number(plan.totalBudget)
                 : null,
+          allocatedTotal:
+            siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
+              ? null
+              : plannedSpend(visibleItems),
           isSiteRequest,
           pendingVendorItemCount,
           needsVendorAction: plan.status === "APPROVED" && pendingVendorItemCount > 0,

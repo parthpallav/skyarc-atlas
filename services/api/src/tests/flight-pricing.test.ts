@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  campaignFlightDays,
-  flightPriceForInventory,
-  proposalTotals,
-} from "../lib/media-planning/rates.js";
+import { campaignFlightDays, flightPriceForInventory, proposalTotals, plannedSpend } from "../lib/media-planning/rates.js";
 import { catalogSiteFromInventory } from "../lib/media-planning/run-optimization.js";
 
 /** The web app sends IST midnight and IST end-of-day, which are UTC on the previous day. */
@@ -82,5 +78,14 @@ describe("add-site catalog", () => {
     const site = catalogSiteFromInventory(row, 120_000, {}, istFlight);
     expect(site?.rateAmount).toBe(150_000);
     expect(site?.fitsRemaining).toBe(false);
+  });
+});
+
+describe("plannedSpend", () => {
+  it("adds the stored site rates, whatever their type", () => {
+    expect(
+      plannedSpend([{ budgetAllocated: "142500" }, { budgetAllocated: 78_000 }, { budgetAllocated: null }])
+    ).toBe(220_500);
+    expect(plannedSpend([])).toBe(0);
   });
 });

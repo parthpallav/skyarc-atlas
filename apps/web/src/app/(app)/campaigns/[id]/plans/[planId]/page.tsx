@@ -611,6 +611,8 @@ export default function MediaPlanDetailPage() {
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["media-plan", campaignId, planId], result.data as MediaPlanDetail);
+      // The action response lacks the viewer's own permissions (e.g. canRespond).
+      void queryClient.invalidateQueries({ queryKey: ["media-plan", campaignId, planId] });
       void queryClient.invalidateQueries({ queryKey: ["media-plans"] });
       void queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
       void queryClient.invalidateQueries({ queryKey: ["locations"] });
@@ -624,6 +626,8 @@ export default function MediaPlanDetailPage() {
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["media-plan", campaignId, planId], result.data as MediaPlanDetail);
+      // The action response lacks the viewer's own permissions (e.g. canRespond).
+      void queryClient.invalidateQueries({ queryKey: ["media-plan", campaignId, planId] });
       void queryClient.invalidateQueries({ queryKey: ["media-plans"] });
       void queryClient.invalidateQueries({ queryKey: ["locations"] });
     },
@@ -871,7 +875,7 @@ export default function MediaPlanDetailPage() {
           </div>
         </div>
       ) : null}
-      {isVendor && pricingReady ? (
+      {isVendor && pricingReady && !canRespond ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
           Approved — site rates visible for this flight.
         </div>
@@ -909,7 +913,9 @@ export default function MediaPlanDetailPage() {
             </p>
             <p className="text-[10px] text-muted">
               {formatInr(totalAllocated)}
-              {overBy > 1
+              {isVendor
+                ? ""
+                : overBy > 1
                 ? ` · over ${formatInr(overBy)}`
                 : leftover > 0
                   ? ` · ${formatInr(leftover)} left`

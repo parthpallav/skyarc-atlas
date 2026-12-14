@@ -1279,9 +1279,9 @@ export default function LocationsPage() {
                           {formatInr(rate)}
                           <span className="text-[11px] font-normal text-muted">
                             /
-                            {loc.skyarcCommercialView?.ratePeriod?.toLowerCase() ??
+                            {(loc.skyarcCommercialView?.ratePeriod?.toLowerCase() ??
                               loc.commercialView?.ratePeriod?.toLowerCase() ??
-                              "mo"}
+                              "mo").replace(/^monthly$/, "month")}
                           </span>
                         </>
                       ) : (
