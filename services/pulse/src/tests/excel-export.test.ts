@@ -51,8 +51,11 @@ describe("excel-export", () => {
     expect(fields).toEqual([
       "Plan name",
       "Total budget (INR)",
-      "Allocated (INR)",
       "Sites",
+      "Subtotal (INR)",
+      "GST 18% (INR)",
+      "Total incl. GST (INR)",
+      "Unused budget (INR)",
     ]);
     expect(fields.join(" ")).not.toMatch(/mix|Plan ID|Campaign ID|target/i);
 
