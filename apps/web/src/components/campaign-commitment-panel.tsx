@@ -108,7 +108,7 @@ export function CampaignCommitmentPanel({
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
+              "rounded-full border px-2.5 py-0.5 text-xs font-semibold",
               data.lifecycleStatus === "ACTIVE"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : "border-amber-200 bg-amber-50 text-amber-900"

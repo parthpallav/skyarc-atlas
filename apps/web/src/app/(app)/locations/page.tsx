@@ -762,7 +762,7 @@ export default function LocationsPage() {
               cityFilters.size +
               stateFilters.size >
             0 ? (
-              <span className="rounded-full bg-primary px-1.5 text-[10px] text-white">
+              <span className="rounded-full bg-primary px-1.5 text-xs text-white">
                 {(typeFilter !== "ALL" ? 1 : 0) +
                   roadFilters.size +
                   cityFilters.size +
@@ -820,7 +820,7 @@ export default function LocationsPage() {
           {availFilter !== "ALL" ? (
             <button
               type="button"
-              className="shrink-0 text-[11px] font-semibold text-primary hover:underline"
+              className="shrink-0 text-xs font-semibold text-primary hover:underline"
               onClick={() => {
                 setAvailFilter("ALL");
                 setCurrentPage(1);
@@ -834,7 +834,7 @@ export default function LocationsPage() {
         {filtersOpen && (
           <div className="space-y-2.5 border-t border-violet-100 px-3 py-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <p className="text-xs font-semibold text-muted">
                 Market & format
               </p>
               {(typeFilter !== "ALL" ||
@@ -843,7 +843,7 @@ export default function LocationsPage() {
                 stateFilters.size > 0) && (
                 <button
                   type="button"
-                  className="text-[11px] font-semibold text-primary hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                   onClick={() => {
                     setTypeFilter("ALL");
                     setRoadFilters(new Set());
@@ -858,7 +858,7 @@ export default function LocationsPage() {
             </div>
 
             <div>
-              <p className="mb-1 text-[11px] font-medium text-slate-600">State</p>
+              <p className="mb-1 text-xs font-medium text-slate-600">State</p>
               <div className="flex flex-wrap gap-1.5">
                 {stateOptions.map((s) => {
                   const on = stateFilters.has(s);
@@ -881,7 +881,7 @@ export default function LocationsPage() {
             </div>
 
             <div>
-              <p className="mb-1 text-[11px] font-medium text-slate-600">City</p>
+              <p className="mb-1 text-xs font-medium text-slate-600">City</p>
               <div className="flex flex-wrap gap-1.5">
                 {cityOptions.map((city) => {
                   const on = cityFilters.has(city);
@@ -904,7 +904,7 @@ export default function LocationsPage() {
             </div>
 
             <div>
-              <p className="mb-1 text-[11px] font-medium text-slate-600">Format</p>
+              <p className="mb-1 text-xs font-medium text-slate-600">Format</p>
               <div className="flex flex-wrap gap-1.5">
                 {TYPE_FILTERS.map((opt) => (
                   <button
@@ -927,7 +927,7 @@ export default function LocationsPage() {
             </div>
 
             <div>
-              <p className="mb-1 text-[11px] font-medium text-slate-600">Corridors</p>
+              <p className="mb-1 text-xs font-medium text-slate-600">Corridors</p>
               <div className="flex flex-wrap gap-1.5">
                 {linkedRoads.length === 0 ? (
                   <span className="text-xs text-muted">Roads appear once sites load</span>
@@ -1118,7 +1118,7 @@ export default function LocationsPage() {
       {!isLoading && !error && paginatedLocations.length === 0 && (
         <div className="card-surface p-10 text-center">
           {viewingHidden ? (
-            <EyeOff className="mx-auto mb-2 h-8 w-8 text-slate-400 opacity-70" />
+            <EyeOff className="mx-auto mb-2 h-8 w-8 text-slate-500 opacity-70" />
           ) : (
             <MapPin className="mx-auto mb-2 h-8 w-8 text-primary opacity-70" />
           )}
@@ -1191,7 +1191,7 @@ export default function LocationsPage() {
                     previewMedia={loc.previewMedia}
                   />
                   {viewingHidden ? (
-                    <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-700 shadow-sm">
+                    <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-xs font-semibold text-slate-700 shadow-sm">
                       <EyeOff className="h-3 w-3" />
                       Hidden
                     </span>
@@ -1209,7 +1209,7 @@ export default function LocationsPage() {
                       {isSelected ? (
                         <CheckSquare className="h-4 w-4 text-primary" />
                       ) : (
-                        <Square className="h-4 w-4 text-slate-400" />
+                        <Square className="h-4 w-4 text-slate-500" />
                       )}
                     </button>
                   )}
@@ -1217,18 +1217,18 @@ export default function LocationsPage() {
 
                 <div className="flex flex-1 flex-col gap-2 p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="truncate font-mono text-[11px] font-bold text-primary">
+                    <span className="truncate font-mono text-xs font-bold text-primary">
                       {loc.skyarcSiteCode ?? `SKY-${loc.id.slice(0, 4).toUpperCase()}`}
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+                        className={`rounded-full border px-2 py-0.5 text-xs font-bold ${badge.className}`}
                         title={badge.hint}
                       >
                         {badge.short}
                       </span>
                       {capacityHint ? (
-                        <span className="text-[10px] tabular-nums text-muted">{capacityHint}</span>
+                        <span className="text-xs tabular-nums text-muted">{capacityHint}</span>
                       ) : null}
                     </span>
                   </div>
@@ -1261,7 +1261,7 @@ export default function LocationsPage() {
                         used={slotUsed}
                         className="min-w-0 flex-1"
                       />
-                      <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700">
+                      <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700">
                         {slotOpen}/{slotCapacity}
                       </span>
                     </div>
@@ -1272,12 +1272,12 @@ export default function LocationsPage() {
                       {rate != null ? (
                         <>
                           {rateIsVendorFallback ? (
-                            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                            <span className="mr-1 text-xs font-semibold text-muted">
                               Vendor
                             </span>
                           ) : null}
                           {formatInr(rate)}
-                          <span className="text-[11px] font-normal text-muted">
+                          <span className="text-xs font-normal text-muted">
                             /
                             {(loc.skyarcCommercialView?.ratePeriod?.toLowerCase() ??
                               loc.commercialView?.ratePeriod?.toLowerCase() ??
@@ -1301,7 +1301,7 @@ export default function LocationsPage() {
 
       {!isLoading && !error && totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-1 text-[11px] text-muted">
+          <div className="flex items-center gap-1 text-xs text-muted">
             {[12, 24, 48].map((sz) => (
               <button
                 key={sz}

@@ -43,7 +43,7 @@ export function SiteIllustration({
         )}
       </svg>
       {compact ? null : (
-        <span className="absolute bottom-2 right-2 rounded bg-slate-950/60 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+        <span className="absolute bottom-2 right-2 rounded bg-slate-950/60 px-1.5 py-0.5 text-xs font-semibold text-white">
           Illustration
         </span>
       )}

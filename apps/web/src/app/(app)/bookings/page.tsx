@@ -85,7 +85,7 @@ export default function BookingsPage() {
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Bookings</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">Bookings</h1>
         <p className="mt-1 text-sm text-muted">
           Holds and reservations across campaigns — quote from a campaign, then reserve here.
         </p>
@@ -123,7 +123,7 @@ export default function BookingsPage() {
                       <p className="truncate text-sm font-semibold text-slate-900">
                         {booking.campaign?.name ?? "Campaign"}
                       </p>
-                      <span className="rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-800">
+                      <span className="rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-800">
                         {labelStatus(booking.status)}
                       </span>
                     </div>

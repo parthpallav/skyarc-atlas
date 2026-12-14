@@ -9,7 +9,7 @@ export function ConfirmationBadge({ status }: { status?: string | null }) {
   return (
     <span
       title={label}
-      className={cn("inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold", className)}
+      className={cn("inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-bold", className)}
     >
       <Icon className="h-3 w-3" aria-hidden />
       {short}

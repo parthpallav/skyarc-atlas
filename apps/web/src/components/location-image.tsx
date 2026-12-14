@@ -72,13 +72,13 @@ export function LocationImage({
       ) : illustrationSeed ? (
         <SiteIllustration seed={illustrationSeed} />
       ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-slate-400">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-slate-500">
           <ImageIcon className="w-8 h-8 opacity-50" />
-          <span className="text-[10px] font-medium uppercase tracking-wide">No media</span>
+          <span className="text-xs font-medium">No media</span>
         </div>
       )}
       {src && isVideo && (
-        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
           <VideoIcon className="w-3 h-3" />
           Video
         </span>

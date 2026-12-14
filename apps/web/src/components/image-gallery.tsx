@@ -76,7 +76,7 @@ export function ImageGallery({ images, altPrefix, illustrationSeed }: ImageGalle
                 fit="contain"
               />
               {img.viewLabel && (
-                <span className="block text-[10px] font-semibold text-center py-1 bg-white text-slate-600 truncate px-1">
+                <span className="block text-xs font-semibold text-center py-1 bg-white text-slate-600 truncate px-1">
                   {img.viewLabel}
                 </span>
               )}

@@ -94,7 +94,7 @@ export function LocationScoreIntel({
   if (overallScore == null) {
     return (
       <div className="rounded-2xl border border-dashed border-violet-200 bg-violet-50/40 p-5">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+        <p className="text-xs font-semibold text-muted">
           {methodology.title}
         </p>
         <p className="mt-2 text-sm text-slate-600">
@@ -108,7 +108,7 @@ export function LocationScoreIntel({
     <div className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/90 via-white to-white p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <p className="text-xs font-semibold text-muted">
             {methodology.title}
             {methodology.versionLabel ? ` · ${methodology.versionLabel}` : ""}
           </p>
@@ -139,7 +139,7 @@ export function LocationScoreIntel({
         </div>
         {top.length > 0 ? (
           <div className="max-w-xs text-right">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+            <p className="text-xs font-semibold text-muted">
               Strongest signals
             </p>
             <p className="mt-1 text-sm font-medium text-slate-800">
@@ -179,7 +179,7 @@ export function LocationScoreIntel({
                     />
                   </div>
                   {open ? (
-                    <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600">
+                    <div className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-600">
                       {f.description ? <p>{f.description}</p> : null}
                       {evidence.length > 0 ? (
                         <div>
@@ -220,7 +220,7 @@ export function LocationScoreIntel({
           {showMethod ? "Hide site basis" : "Why this site’s Index looks like this"}
         </button>
         {showMethod ? (
-          <div className="mt-2 space-y-2 text-[11px] leading-relaxed text-slate-600">
+          <div className="mt-2 space-y-2 text-xs leading-relaxed text-slate-600">
             {scenario?.scenarioSummary ? <p>{scenario.scenarioSummary}</p> : null}
             {(scenario?.trustNotes?.length ?? 0) > 0 ? (
               <ul className="list-disc space-y-0.5 pl-4">

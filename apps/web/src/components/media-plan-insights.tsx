@@ -72,11 +72,11 @@ export function PlanSummaryCards({ summary }: { summary: PlanSummaryView }) {
               key={card.label}
               className="rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-3 text-center"
             >
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {card.label}
               </p>
               <p className={`mt-1 text-2xl font-bold ${bandTextClass(band)}`}>{card.value}</p>
-              <p className="text-[10px] text-muted">/ 100</p>
+              <p className="text-xs text-muted">/ 100</p>
             </div>
           );
         })}
@@ -105,7 +105,7 @@ export function SiteMetricsBars({ metrics }: { metrics: SiteMetricView[] }) {
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-violet-50">
             <div
-              className={`h-full rounded-full ${bandClass(metric.band)}`}
+              className={`bar-fill h-full rounded-full ${bandClass(metric.band)}`}
               style={{ width: `${metric.score}%` }}
             />
           </div>

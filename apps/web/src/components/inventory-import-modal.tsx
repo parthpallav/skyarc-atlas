@@ -147,7 +147,7 @@ export function InventoryImportModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              className="p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -177,7 +177,7 @@ export function InventoryImportModal({
                     <p>Login Email: <strong className="text-primary">{createdVendorUser.email}</strong></p>
                     <p>Temporary Password: <strong className="text-slate-800">{createdVendorUser.tempPassword}</strong></p>
                   </div>
-                  <p className="text-[11px] text-muted">
+                  <p className="text-xs text-muted">
                     You can share these credentials with the vendor or send them an activation link. The vendor can change their email address anytime under Account settings.
                   </p>
                 </div>
@@ -281,7 +281,7 @@ export function InventoryImportModal({
                         <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                         {file?.name}
                       </span>
-                      <span className="text-[11px] text-muted mt-0.5 block">
+                      <span className="text-xs text-muted mt-0.5 block">
                         Format:{" "}
                         {parseResult.format === "skyarc_template"
                           ? "Skyarc template"
@@ -307,7 +307,7 @@ export function InventoryImportModal({
 
                     <div className="flex-1 min-w-[200px]">
                       <span className="text-xs text-muted font-medium block">
-                        Vendor Admin Email <span className="text-slate-400 font-normal">(Optional)</span>
+                        Vendor Admin Email <span className="text-slate-500 font-normal">(Optional)</span>
                       </span>
                       <input
                         type="email"
@@ -380,12 +380,12 @@ export function InventoryImportModal({
                                 <span className="font-semibold text-slate-800 block truncate">
                                   {item.area}
                                 </span>
-                                <span className="text-[11px] text-muted block truncate">
+                                <span className="text-xs text-muted block truncate">
                                   {item.locationDescription || item.name}
                                 </span>
                               </td>
                               <td className="p-2.5">
-                                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-[10px]">
+                                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-xs">
                                   {formatInventoryType(item.mediaType)}
                                 </span>
                               </td>
@@ -407,7 +407,7 @@ export function InventoryImportModal({
                               <td className="p-2.5 text-slate-600">
                                 {item.premium === true ? "Yes" : item.premium === false ? "No" : "—"}
                               </td>
-                              <td className="p-2.5 text-[10px] text-muted font-mono">
+                              <td className="p-2.5 text-xs text-muted font-mono">
                                 {item.latitude}, {item.longitude}
                               </td>
                             </tr>
@@ -416,7 +416,7 @@ export function InventoryImportModal({
                       </table>
                     </div>
                     {items.length > 15 && (
-                      <div className="p-2 text-center bg-slate-50 border-t border-slate-100 text-[11px] text-muted font-medium">
+                      <div className="p-2 text-center bg-slate-50 border-t border-slate-100 text-xs text-muted font-medium">
                         + {items.length - 15} more inventory sites ready for import
                       </div>
                     )}

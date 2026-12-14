@@ -230,7 +230,7 @@ export default function CampaignsPage() {
             { label: "Drafts", value: stats.drafts },
           ].map((kpi) => (
             <div key={kpi.label} className="card-surface px-3 py-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {kpi.label}
               </p>
               <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{kpi.value}</p>
@@ -283,7 +283,7 @@ export default function CampaignsPage() {
                 {f.label}
                 {typeof f.count === "number" ? (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                       on ? "bg-primary text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
@@ -384,7 +384,7 @@ export default function CampaignsPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${life.className}`}
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${life.className}`}
                       >
                         {life.label}
                       </span>
@@ -424,7 +424,7 @@ export default function CampaignsPage() {
                   </div>
 
                   {markets.length > 0 ? (
-                    <p className="mt-3 truncate text-[11px] text-slate-500">
+                    <p className="mt-3 truncate text-xs text-slate-500">
                       {markets.join(" · ")}
                     </p>
                   ) : null}

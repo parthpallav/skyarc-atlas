@@ -95,7 +95,7 @@ export function MobileBottomNav() {
               </div>
               <span
                 className={cn(
-                  "text-[10px] leading-none tracking-tight",
+                  "text-xs leading-none tracking-tight",
                   item.active ? "font-bold" : "font-medium"
                 )}
               >

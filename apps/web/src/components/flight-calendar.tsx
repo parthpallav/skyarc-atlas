@@ -137,12 +137,12 @@ export function FlightDateRangeCalendar({
       <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-violet-100">
         {months.map((month) => (
           <div key={`${month.year}-${month.month}`} className="p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2 text-center">
+            <p className="text-xs font-semibold text-slate-600 mb-2 text-center">
               {MONTHS[month.month]} {month.year}
             </p>
             <div className="grid grid-cols-7 gap-0.5 mb-1">
               {WEEKDAYS.map((day) => (
-                <span key={day} className="text-[10px] font-semibold text-muted text-center py-1">
+                <span key={day} className="text-xs font-semibold text-muted text-center py-1">
                   {day}
                 </span>
               ))}
@@ -168,7 +168,7 @@ export function FlightDateRangeCalendar({
                             ? "text-slate-300 cursor-not-allowed"
                             : cell.inMonth
                               ? "text-slate-800 hover:bg-violet-50"
-                              : "text-slate-400 hover:bg-violet-50"
+                              : "text-slate-500 hover:bg-violet-50"
                     }`}
                   >
                     {Number(cell.ymd.slice(8))}

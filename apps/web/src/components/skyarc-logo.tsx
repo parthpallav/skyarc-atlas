@@ -46,7 +46,7 @@ export function SkyarcLogo({
       {subtitle && !collapsed && (
         <p
           className={cn(
-            "text-[11px] mt-1.5 truncate font-medium tracking-wide",
+            "text-xs mt-1.5 truncate font-medium",
             onDark ? "text-skyarc-on-dark-muted" : "text-muted"
           )}
         >

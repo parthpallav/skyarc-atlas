@@ -184,13 +184,13 @@ export default function CampaignBuilderPage() {
         <Link href={locationId ? `/locations/${locationId}?from=${from}&to=${to}` : "/locations"} className="text-sm text-muted hover:text-slate-900">
           ← Back
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Configure campaign</h1>
+        <h1 className="mt-2 text-2xl font-extrabold text-slate-900">Configure campaign</h1>
         <p className="text-sm text-muted">
           Choose dates, plays, and review an itemized quote. Plays are spread across operating hours — not a fixed clock time.
         </p>
       </div>
 
-      <ol className="flex gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+      <ol className="flex gap-2 text-xs font-semibold text-muted">
         {steps.map((s, i) => (
           <li key={s} className={i <= stepIndex ? "text-primary" : ""}>
             {i + 1}. {s}

@@ -108,11 +108,11 @@ export default function OrganizationPage() {
 
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <dt className="text-muted text-xs uppercase tracking-wide">Locations</dt>
+              <dt className="text-muted text-xs">Locations</dt>
               <dd className="text-2xl font-bold text-slate-900 mt-1">{data.locationCount}</dd>
             </div>
             <div>
-              <dt className="text-muted text-xs uppercase tracking-wide">Members</dt>
+              <dt className="text-muted text-xs">Members</dt>
               <dd className="text-2xl font-bold text-slate-900 mt-1">{data.memberCount}</dd>
             </div>
           </dl>

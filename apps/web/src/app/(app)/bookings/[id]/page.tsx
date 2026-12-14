@@ -285,7 +285,7 @@ export default function BookingDetailPage() {
 function StatusCard({ title, value }: { title: string; value: string }) {
   return (
     <div className="rounded-xl border border-violet-100 bg-white px-4 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{title}</p>
+      <p className="text-xs font-semibold text-muted">{title}</p>
       <p className="mt-1 text-sm font-semibold text-slate-900">{value}</p>
     </div>
   );

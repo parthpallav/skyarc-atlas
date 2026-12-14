@@ -24,6 +24,7 @@ export function SpendBar({
       <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-white/15">
         {parts.map((part) => (
           <div
+            className="bar-fill"
             key={part.bucket}
             title={`${FORMAT_WORDS[part.bucket]}: ${formatInr(part.amount)}`}
             style={{ width: `${(part.amount / scale) * 100}%`, background: MIX_COLORS[part.bucket] }}

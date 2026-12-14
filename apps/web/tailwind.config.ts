@@ -21,16 +21,8 @@ export default {
         "skyarc-danger": "var(--skyarc-danger)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Inter", "system-ui", "sans-serif"],
-        sans: [
-          "Inter",
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Roboto",
-          "sans-serif",
-        ],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-sans)", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
       },
       boxShadow: {
         card: "0 1px 3px 0 rgb(168 85 247 / 0.08), 0 1px 2px -1px rgb(168 85 247 / 0.06)",

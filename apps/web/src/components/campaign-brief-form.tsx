@@ -319,7 +319,7 @@ export function CampaignBriefBuilder({
           {/* Objective & Brand Category */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
                 <Target className="w-3.5 h-3.5 text-primary" />
                 Campaign Objective
               </label>
@@ -337,7 +337,7 @@ export function CampaignBriefBuilder({
             </div>
 
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-1.5">
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
                 <Tag className="w-3.5 h-3.5 text-primary" />
                 Industry / Category
               </label>
@@ -359,7 +359,7 @@ export function CampaignBriefBuilder({
           <div className="bg-violet-50/70 border border-violet-100 rounded-xl p-4 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="flex items-center justify-between text-xs font-semibold text-slate-700 uppercase mb-1.5">
+                <label className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
                   <span className="flex items-center gap-1.5">
                     <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
                     Total Campaign Budget (₹)
@@ -395,7 +395,7 @@ export function CampaignBriefBuilder({
               </div>
 
               <div>
-                <label className="flex items-center justify-between text-xs font-semibold text-slate-700 uppercase mb-1.5">
+                <label className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
                   <span className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-primary" />
                     Flight Duration
@@ -434,7 +434,7 @@ export function CampaignBriefBuilder({
 
           {/* Target Audience (Multi-Select Chips) */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-2">
+            <label className="block text-xs font-semibold text-slate-700 mb-2">
               Target Audience (Select all that apply)
             </label>
             <div className="flex flex-wrap gap-2">
@@ -463,7 +463,7 @@ export function CampaignBriefBuilder({
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-2">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
                   <MapPin className="w-3.5 h-3.5 text-primary" />
                   State
                 </label>
@@ -489,7 +489,7 @@ export function CampaignBriefBuilder({
                 </div>
               </div>
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-2">
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
                   <MapPin className="w-3.5 h-3.5 text-primary" />
                   City
                 </label>
@@ -516,7 +516,7 @@ export function CampaignBriefBuilder({
               </div>
             </div>
             <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-2">
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
                 <MapPin className="w-3.5 h-3.5 text-primary" />
                 Target corridors & arterial roads
               </label>
@@ -545,7 +545,7 @@ export function CampaignBriefBuilder({
 
           {/* Media Formats (Multi-Select Chips) */}
           <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-2">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
               <Layers className="w-3.5 h-3.5 text-primary" />
               Preferred Inventory & Media Formats
             </label>
@@ -568,7 +568,7 @@ export function CampaignBriefBuilder({
                     {fmt}
                     {premium ? (
                       <span
-                        className={`rounded px-1 py-px text-[9px] font-bold uppercase tracking-wide ${
+                        className={`rounded px-1 py-px text-xs font-bold ${
                           isSelected
                             ? "bg-white/25 text-white"
                             : "bg-amber-100 text-amber-800 border border-amber-200"
@@ -585,7 +585,7 @@ export function CampaignBriefBuilder({
 
           {/* KPIs */}
           <div>
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 uppercase mb-2">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
               <Target className="w-3.5 h-3.5 text-primary" />
               Primary KPIs
             </label>
@@ -612,7 +612,7 @@ export function CampaignBriefBuilder({
 
           {/* Additional Notes */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Additional Notes / Custom Instructions (Optional)
             </label>
             <textarea
@@ -631,7 +631,7 @@ export function CampaignBriefBuilder({
                 <CheckCircle2 className="w-4 h-4 text-primary" />
                 Structured Brief Ready for Media Planning
               </span>
-              <span className="text-[11px] font-semibold text-primary bg-white px-2 py-0.5 rounded-full border border-purple-200">
+              <span className="text-xs font-semibold text-primary bg-white px-2 py-0.5 rounded-full border border-purple-200">
                 100% Deterministic & AI-Compatible
               </span>
             </div>

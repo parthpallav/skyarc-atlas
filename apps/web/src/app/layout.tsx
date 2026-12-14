@@ -1,17 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Inter } from "next/font/google";
+import { Overpass } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { MicrosoftClarity } from "@/components/microsoft-clarity";
 import { PwaServiceWorker } from "@/components/pwa-service-worker";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-/** Condensed road-signage face for titles and headline figures. */
-const barlow = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--font-display",
-});
+/** Skyarc brand face. Drawn from road signage, so it stays clear at a glance. */
+const overpass = Overpass({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const viewport: Viewport = {
   themeColor: [
@@ -41,8 +36,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} ${barlow.variable}`} suppressHydrationWarning>
+    <html lang="en" className={overpass.variable} suppressHydrationWarning>
+      <body className="font-sans" suppressHydrationWarning>
         <PwaServiceWorker />
         <MicrosoftClarity />
         <Providers>{children}</Providers>

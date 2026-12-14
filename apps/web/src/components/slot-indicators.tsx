@@ -33,7 +33,7 @@ export function SlotIndicators({
         variant="compact"
         showConfigureCta={false}
       />
-      {label ? <p className="text-[11px] text-slate-500 tabular-nums mt-1">{label}</p> : null}
+      {label ? <p className="text-xs text-slate-500 tabular-nums mt-1">{label}</p> : null}
     </div>
   );
 }

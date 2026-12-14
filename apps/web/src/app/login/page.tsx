@@ -65,7 +65,7 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen min-h-[100dvh] flex">
-      <div className="hidden lg:flex lg:w-1/2 bg-black relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 bg-[var(--skyarc-night)] relative overflow-hidden">
         <div
           className="absolute inset-0 opacity-30"
           style={{
@@ -80,7 +80,7 @@ function LoginForm() {
               DOOH location intelligence — survey hoardings, score inventory, and plan media
               from one platform.
             </p>
-            <p className="mt-6 text-sm font-semibold tracking-widest uppercase text-primary">
+            <p className="mt-6 text-sm font-semibold text-primary">
               {SKYARC_BRAND.tagline}
             </p>
           </div>
@@ -102,7 +102,7 @@ function LoginForm() {
             <SkyarcLogo height={48} />
           </div>
           <div className="hidden lg:block">
-            <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
+            <h1 className="text-2xl font-extrabold text-slate-900">Welcome back</h1>
             <p className="text-muted text-sm mt-1">Sign in to your workspace</p>
           </div>
           {error && (
@@ -151,20 +151,20 @@ function LoginForm() {
           {demoEnabled && (
           <div className="pt-3 border-t border-slate-100">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+              <p className="text-xs font-semibold text-slate-500">
                 Demo accounts
               </p>
               <button
                 type="button"
                 onClick={() => setDemoVisible((v) => !v)}
-                className="text-[11px] font-semibold text-primary hover:underline"
+                className="text-xs font-semibold text-primary hover:underline"
               >
                 {demoVisible ? "Hide" : "Show"}
               </button>
             </div>
             {demoVisible && (
             <>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 sr-only">
+            <p className="text-xs font-semibold text-slate-500 mb-2 sr-only">
               Quick demo logins:
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
@@ -177,7 +177,7 @@ function LoginForm() {
                 className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors"
               >
                 <span className="font-semibold text-slate-800 block truncate">Superadmin</span>
-                <span className="text-slate-500 text-[11px] truncate block">admin@skyarcads.com</span>
+                <span className="text-slate-500 text-xs truncate block">admin@skyarcads.com</span>
               </button>
               <button
                 type="button"
@@ -188,7 +188,7 @@ function LoginForm() {
                 className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors"
               >
                 <span className="font-semibold text-slate-800 block truncate">Media Planner</span>
-                <span className="text-slate-500 text-[11px] truncate block">planner@skyarcads.com</span>
+                <span className="text-slate-500 text-xs truncate block">planner@skyarcads.com</span>
               </button>
               <button
                 type="button"
@@ -199,7 +199,7 @@ function LoginForm() {
                 className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors"
               >
                 <span className="font-semibold text-slate-800 block truncate">Vendor (Owner)</span>
-                <span className="text-slate-500 text-[11px] truncate block">brandalyst@skyarcads.com</span>
+                <span className="text-slate-500 text-xs truncate block">brandalyst@skyarcads.com</span>
               </button>
               <button
                 type="button"
@@ -210,7 +210,7 @@ function LoginForm() {
                 className="p-2 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-left transition-colors"
               >
                 <span className="font-semibold text-primary block truncate">Brand Customer</span>
-                <span className="text-slate-500 text-[11px] truncate block">customer@skyarcads.com</span>
+                <span className="text-slate-500 text-xs truncate block">customer@skyarcads.com</span>
               </button>
               <button
                 type="button"
@@ -221,10 +221,10 @@ function LoginForm() {
                 className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors sm:col-span-2"
               >
                 <span className="font-semibold text-slate-800 block truncate">Field Operator</span>
-                <span className="text-slate-500 text-[11px] truncate block">operator@skyarcads.com</span>
+                <span className="text-slate-500 text-xs truncate block">operator@skyarcads.com</span>
               </button>
             </div>
-            <p className="text-[11px] text-slate-400 mt-2 text-center">
+            <p className="text-xs text-slate-500 mt-2 text-center">
               Password for all demo accounts: <code className="text-slate-600 font-mono">ChangeMe123!</code>
             </p>
             </>

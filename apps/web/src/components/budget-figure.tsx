@@ -19,7 +19,7 @@ export function BudgetFigure({ spent, budget }: { spent: number; budget?: number
           className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"
           title={`${share}% of budget planned`}
         >
-          <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+          <div className="bar-fill h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
         </div>
       ) : null}
     </div>

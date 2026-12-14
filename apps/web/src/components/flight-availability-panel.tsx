@@ -63,7 +63,7 @@ export function FlightAvailabilityPanel({ from, to }: { from: string; to: string
       <div className="px-4 py-3 border-b border-violet-100 flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">Available for booking</p>
-          <p className="text-[11px] text-muted mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             {days ? `${days}-day flight` : "Selected dates"}
             {data
               ? ` · ${data.availableSites} sites free (${data.availableFaces} faces)`
@@ -73,7 +73,7 @@ export function FlightAvailabilityPanel({ from, to }: { from: string; to: string
           </p>
         </div>
         {data && data.bookedFaces > 0 ? (
-          <span className="text-[11px] font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+          <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
             {data.bookedFaces} already booked
           </span>
         ) : null}
@@ -105,7 +105,7 @@ export function FlightAvailabilityPanel({ from, to }: { from: string; to: string
                     {site.displayName}
                     {site.road && site.road !== site.displayName ? ` · ${site.road}` : ""}
                   </p>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {[formatInventoryType(site.inventoryType), size].filter(Boolean).join(" · ")}
                   </p>
                 </div>

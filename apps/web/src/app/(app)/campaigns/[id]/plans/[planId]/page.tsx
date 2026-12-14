@@ -211,7 +211,7 @@ function SwapAlternativeCards({
 }) {
   if (!item.alternatives?.length) {
     return (
-      <p className="rounded-lg border border-dashed border-violet-200 bg-white/50 px-3 py-4 text-center text-[11px] text-muted">
+      <p className="rounded-lg border border-dashed border-violet-200 bg-white/50 px-3 py-4 text-center text-xs text-muted">
         No swap alternatives for this site.
       </p>
     );
@@ -263,16 +263,16 @@ function SwapAlternativeCards({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-900">{label}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted">
+                  <p className="mt-0.5 truncate text-xs text-muted">
                     {[alt.road, type, light].filter(Boolean).join(" · ") || "Alternative site"}
                   </p>
                   {changes.length > 0 ? (
-                    <p className="mt-1 text-[11px] font-semibold text-slate-800">
+                    <p className="mt-1 text-xs font-semibold text-slate-800">
                       {changes.join(" · ")}
                     </p>
                   ) : null}
                   {reason ? (
-                    <p className="mt-1 text-[11px] leading-snug text-slate-600">{reason}</p>
+                    <p className="mt-1 text-xs leading-snug text-slate-600">{reason}</p>
                   ) : null}
                 </div>
                 <div className="shrink-0 text-right">
@@ -282,14 +282,14 @@ function SwapAlternativeCards({
                     </p>
                   ) : null}
                   {showScore && alt.goalFit != null ? (
-                    <p className="text-[10px] font-semibold text-primary">
+                    <p className="text-xs font-semibold text-primary">
                       Fit {Math.round(alt.goalFit)}
                     </p>
                   ) : null}
                   {overBudget ? (
-                    <p className="text-[10px] font-semibold text-red-700">Over {formatInr(overBy)}</p>
+                    <p className="text-xs font-semibold text-red-700">Over {formatInr(overBy)}</p>
                   ) : (
-                    <p className="text-[10px] font-semibold text-primary">Swap →</p>
+                    <p className="text-xs font-semibold text-primary">Swap →</p>
                   )}
                 </div>
               </div>
@@ -360,7 +360,7 @@ function BudgetMeter({
     >
       <div className="flex items-center gap-3">
         <p
-          className={`text-[11px] font-semibold uppercase tracking-wide shrink-0 ${
+          className={`text-xs font-semibold shrink-0 ${
             over ? "text-red-800" : leftover > 0 ? "text-amber-800" : "text-emerald-800"
           }`}
         >
@@ -389,7 +389,7 @@ function BudgetMeter({
           {over ? `+${formatInr(overBy)}` : leftover > 0 ? formatInr(leftover) : `${pct}%`}
         </p>
       </div>
-      <p className="text-[11px] text-slate-600 mt-1.5">
+      <p className="text-xs text-slate-600 mt-1.5">
         Calculated {formatInr(allocated)} of {formatInr(budget)} · {pct}% used
         {over ? " · swaps and adds still allowed" : leftover > 0 ? ` · ${formatInr(leftover)} left` : ""}
       </p>
@@ -430,7 +430,7 @@ function AvailableOptions({
       >
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900">Add sites</p>
-          <p className="text-[11px] text-muted mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             {availableSites.length} available
             {fitCount > 0 ? ` · ${fitCount} fit leftover` : ""}
             {leftover > 0 ? ` · ${formatInr(leftover)} remaining` : ""}
@@ -446,7 +446,7 @@ function AvailableOptions({
         <div className="min-w-0 border-t border-violet-100 px-4 pb-4 space-y-3">
           {suggestedAdds.length > 0 ? (
             <div className="pt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 mb-2">
+              <p className="text-xs font-semibold text-amber-800 mb-2">
                 Fit leftover
               </p>
               <div className="flex gap-2 overflow-x-auto pb-1">
@@ -458,11 +458,11 @@ function AvailableOptions({
                     onClick={() => onAdd(site.inventoryId)}
                     className="text-left shrink-0 max-w-[11rem] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 hover:border-primary disabled:opacity-60"
                   >
-                    <p className="text-[11px] font-mono font-semibold text-primary truncate">
+                    <p className="text-xs font-mono font-semibold text-primary truncate">
                       {site.skyarcSiteCode ?? site.locationName}
                     </p>
                     <p className="text-xs text-slate-800 truncate">{site.locationName}</p>
-                    <p className="text-[11px] text-muted truncate">
+                    <p className="text-xs text-muted truncate">
                       {formatInr(site.rateAmount)}
                       {site.lighting ? ` · ${formatLighting(site.lighting)}` : ""}
                     </p>
@@ -476,15 +476,15 @@ function AvailableOptions({
             {availableSites.map((site) => (
               <li key={site.inventoryId} className="py-2.5 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-mono font-semibold text-primary truncate">
+                  <p className="text-xs font-mono font-semibold text-primary truncate">
                     {site.skyarcSiteCode ?? site.locationName}
                   </p>
                   <p className="text-sm font-semibold text-slate-900 truncate">{site.locationName}</p>
-                  <p className="text-[11px] text-muted truncate">
+                  <p className="text-xs text-muted truncate">
                     {site.road ?? "Site"}
                     {site.fitReason ? ` · ${site.fitReason}` : ""}
                   </p>
-                  <p className="text-[11px] text-slate-600">{siteSpecLine(site)}</p>
+                  <p className="text-xs text-slate-600">{siteSpecLine(site)}</p>
                 </div>
                 <div className="shrink-0 text-right space-y-1">
                   <p className="text-sm font-semibold tabular-nums text-slate-900">
@@ -494,7 +494,7 @@ function AvailableOptions({
                     type="button"
                     disabled={pending}
                     onClick={() => onAdd(site.inventoryId)}
-                    className={`text-[11px] font-semibold rounded-lg px-2.5 py-1 disabled:opacity-60 ${
+                    className={`text-xs font-semibold rounded-lg px-2.5 py-1 disabled:opacity-60 ${
                       site.fitsRemaining
                         ? "bg-emerald-600 text-white hover:bg-emerald-500"
                         : "border border-red-300 bg-red-50 text-red-800 hover:border-red-400"
@@ -810,7 +810,7 @@ export default function MediaPlanDetailPage() {
           <div className="flex gap-1.5">
             <button
               type="button"
-              className="btn-secondary px-2.5 py-1.5 text-[11px]"
+              className="btn-secondary px-2.5 py-1.5 text-xs"
               disabled={respondMutation.isPending}
               onClick={() => respondMutation.mutate("REJECT")}
             >
@@ -818,7 +818,7 @@ export default function MediaPlanDetailPage() {
             </button>
             <button
               type="button"
-              className="btn-primary px-2.5 py-1.5 text-[11px]"
+              className="btn-primary px-2.5 py-1.5 text-xs"
               disabled={respondMutation.isPending}
               onClick={() => respondMutation.mutate("APPROVE")}
             >
@@ -837,7 +837,7 @@ export default function MediaPlanDetailPage() {
           <div className="flex gap-1.5">
             <button
               type="button"
-              className="btn-secondary px-2.5 py-1.5 text-[11px]"
+              className="btn-secondary px-2.5 py-1.5 text-xs"
               disabled={approveMutation.isPending}
               onClick={() => approveMutation.mutate("REJECTED")}
             >
@@ -845,7 +845,7 @@ export default function MediaPlanDetailPage() {
             </button>
             <button
               type="button"
-              className="btn-primary px-2.5 py-1.5 text-[11px]"
+              className="btn-primary px-2.5 py-1.5 text-xs"
               disabled={approveMutation.isPending}
               onClick={() =>
                 plan.status === "PROPOSED"
@@ -898,7 +898,7 @@ export default function MediaPlanDetailPage() {
             <p className="text-xs font-bold text-slate-900">
               Plan sites · {planItems.length}
             </p>
-            <p className="text-[10px] text-muted">
+            <p className="text-xs text-muted">
               {formatInr(totalAllocated)}
               {isVendor
                 ? ""
@@ -928,7 +928,7 @@ export default function MediaPlanDetailPage() {
                 <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                   <span
                     className={cn(
-                      "absolute left-0 top-0 z-10 flex h-5 w-5 items-center justify-center rounded-br-lg text-[11px] font-bold",
+                      "absolute left-0 top-0 z-10 flex h-5 w-5 items-center justify-center rounded-br-lg text-xs font-bold",
                       on
                         ? "bg-[var(--skyarc-lamp)] text-[var(--skyarc-night)]"
                         : "bg-[var(--skyarc-night)] text-white"
@@ -960,18 +960,18 @@ export default function MediaPlanDetailPage() {
                   <Fact
                     icon={formatIconForType(item.inventoryType)}
                     label="Format"
-                    className="mr-1.5 mt-0.5 text-[10px] text-muted"
+                    className="mr-1.5 mt-0.5 text-xs text-muted"
                   >
                     {item.location?.skyarcSiteCode ?? "SKY"}
                   </Fact>
                   <ConfirmationBadge status={item.approvalStatus} />
                   {item.id === highlights.bestVisibilityId ? (
-                    <span className="ml-1 mt-1 inline-flex rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-800">
+                    <span className="ml-1 mt-1 inline-flex rounded bg-violet-100 px-1.5 py-0.5 text-xs font-bold text-violet-800">
                       Top rated
                     </span>
                   ) : null}
                   {showClientPricing && item.id === highlights.bestValueId ? (
-                    <span className="ml-1 mt-1 inline-flex rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                    <span className="ml-1 mt-1 inline-flex rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-800">
                       Best value
                     </span>
                   ) : null}
@@ -985,7 +985,7 @@ export default function MediaPlanDetailPage() {
                     <p className="text-xs text-muted">—</p>
                   )}
                   {showClientPricing && siteRate(item) != null ? (
-                    <p className="text-[10px] font-semibold tabular-nums text-muted">
+                    <p className="text-xs font-semibold tabular-nums text-muted">
                       {formatInr(siteRate(item)!)}
                     </p>
                   ) : null}
@@ -1099,7 +1099,7 @@ export default function MediaPlanDetailPage() {
                 >
                   <div>
                     <p className="text-xs font-bold text-slate-900">Replace this site</p>
-                    <p className="text-[10px] text-muted">
+                    <p className="text-xs text-muted">
                       {(selectedItem.alternatives?.length ?? 0) > 0
                         ? `${selectedItem.alternatives!.length} similar options`
                         : "No similar options"}
@@ -1140,7 +1140,7 @@ export default function MediaPlanDetailPage() {
                 >
                   <div>
                     <p className="text-xs font-bold text-slate-900">Add another site</p>
-                    <p className="text-[10px] text-muted">
+                    <p className="text-xs text-muted">
                       {availableSites.length} available
                       {leftover > 0 ? ` · ${formatInr(leftover)} left in budget` : ""}
                     </p>
@@ -1188,7 +1188,7 @@ export default function MediaPlanDetailPage() {
                 {displayName}
               </h1>
               <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusBadge.className}`}
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${statusBadge.className}`}
               >
                 {statusBadge.label}
               </span>
@@ -1238,7 +1238,7 @@ export default function MediaPlanDetailPage() {
             {isAdmin && !planningLocked ? (
               <button
                 type="button"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
                 disabled={deleteMutation.isPending}
                 onClick={() => setDeleteOpen(true)}
                 title="Delete plan"
@@ -1319,7 +1319,7 @@ export default function MediaPlanDetailPage() {
             className="fixed inset-0 z-40 bg-slate-900/40 md:hidden"
             onClick={() => setMobileDetailOpen(false)}
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl border border-primary/20 bg-white shadow-2xl md:hidden">
+          <div className="sheet-up fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl border border-primary/20 bg-white shadow-2xl md:hidden">
             <div className="flex items-center justify-between border-b border-violet-100 px-3 py-2">
               <p className="text-sm font-bold text-slate-900">Site details</p>
               <button

@@ -235,7 +235,7 @@ export function LocationPhotoEditor({ locationId }: LocationPhotoEditorProps) {
                 {asset?.url && asset.id ? (
                   <button
                     type="button"
-                    className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-lg border border-white/80 bg-black/55 px-2 py-1 text-[10px] font-semibold text-white shadow-sm hover:bg-rose-700/90 disabled:opacity-50"
+                    className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-lg border border-white/80 bg-black/55 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-rose-700/90 disabled:opacity-50"
                     disabled={isUploading || isRemoving || deleteMutation.isPending}
                     onClick={() =>
                       setRemoveTarget({ view, assetId: asset.id, label })
@@ -251,7 +251,7 @@ export function LocationPhotoEditor({ locationId }: LocationPhotoEditorProps) {
                   {label}
                   {isVideo && <Video className="h-3 w-3 text-primary" />}
                 </p>
-                <p className="truncate text-[11px] text-muted">{VIEW_HINTS[view]}</p>
+                <p className="truncate text-xs text-muted">{VIEW_HINTS[view]}</p>
               </div>
               <input
                 ref={(el) => {

@@ -463,15 +463,31 @@ export default function LocationDetailPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-12">
-      <div className="flex items-center justify-between gap-3">
+      <div className="night-board night-bleed -mx-3.5 -mt-3.5 px-4 py-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:py-5 lg:-mx-8 lg:-mt-8 lg:px-8">
         <Link
           href="/locations"
-          className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-slate-900"
+          className="inline-flex items-center gap-1 text-sm font-medium text-white/70 hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Locations
         </Link>
-        <FlightDateRangePicker from={flight.from} to={flight.to} compact />
+        <div className="mt-2 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
+              {String(location.name ?? roadLabel)}
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/70">
+              <span className="font-bold text-[var(--skyarc-lamp)]">{skyarcCode}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 shrink-0" />
+                {roadLabel}
+              </span>
+            </p>
+          </div>
+          <div className="w-fit max-w-full rounded-xl bg-white p-2 text-slate-900">
+            <FlightDateRangePicker from={flight.from} to={flight.to} compact />
+          </div>
+        </div>
       </div>
 
       {/* ── Composition: media + identity (not a long card stack) ── */}
@@ -485,56 +501,44 @@ export default function LocationDetailPage() {
               illustrationSeed={id}
             />
           </div>
-            <div className="px-5 pt-4 lg:hidden">
-              <p className="font-mono text-[11px] font-bold text-primary">{skyarcCode}</p>
-              <h1 className="text-xl font-semibold text-slate-900">{String(location.name ?? roadLabel)}</h1>
-            </div>
           </div>
 
           <div className="flex flex-col justify-between gap-5 p-5 sm:p-6 lg:p-7">
             <div className="space-y-4">
               <div className="hidden lg:block">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-primary">{skyarcCode}</span>
                   <span className="inline-flex flex-wrap items-center gap-1.5">
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+                      className={`rounded-full border px-2 py-0.5 text-xs font-bold ${badge.className}`}
                       title={badge.hint}
                     >
                       {badge.label}
                     </span>
                     {capacityHint ? (
-                      <span className="text-[10px] tabular-nums text-muted">{capacityHint}</span>
+                      <span className="text-xs tabular-nums text-muted">{capacityHint}</span>
                     ) : null}
                   </span>
                   {isNetworkSite ? (
-                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600">
                       Network
                     </span>
                   ) : null}
                   {isOwned && isVendor ? (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">
                       Yours
                     </span>
                   ) : null}
                 </div>
-                <h1 className="mt-2 text-2xl font-semibold leading-tight text-slate-900">
-                  {String(location.name ?? roadLabel)}
-                </h1>
-                <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-                  <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  {roadLabel}
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 lg:hidden">
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+                  className={`rounded-full border px-2 py-0.5 text-xs font-bold ${badge.className}`}
                 >
                   {badge.label}
                 </span>
                 {isNetworkSite ? (
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600">
                     Network
                   </span>
                 ) : null}
@@ -685,7 +689,7 @@ export default function LocationDetailPage() {
         {tab === "overview" ? (
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">
+              <h2 className="text-sm font-semibold text-muted">
                 Overview
               </h2>
               <p className="text-xs text-muted">
@@ -730,7 +734,7 @@ export default function LocationDetailPage() {
 
               <div className="space-y-4">
                 <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-card">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+                  <p className="text-xs font-semibold text-muted">
                     Site context
                   </p>
                   <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -963,7 +967,7 @@ function FactCell({
 }) {
   return (
     <div className="bg-white px-3 py-2.5">
-      <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+      <dt className="flex items-center gap-1 text-xs font-semibold text-muted">
         {icon}
         {label}
       </dt>
@@ -981,7 +985,7 @@ function FactCell({
 function OverviewRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted">{label}</dt>
+      <dt className="text-xs font-semibold text-muted">{label}</dt>
       <dd className="mt-0.5 text-sm font-medium text-slate-900">{value}</dd>
     </div>
   );

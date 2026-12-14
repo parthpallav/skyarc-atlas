@@ -203,12 +203,11 @@ export function DashboardAdtech() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-zinc-950 px-5 py-6 text-white sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-violet-600/40 blur-3xl" />
+      <section className="night-board night-bleed relative -mx-3.5 -mt-3.5 px-4 py-6 sm:-mx-6 sm:-mt-6 sm:px-6 sm:py-8 lg:-mx-8 lg:-mt-8 lg:px-8">
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-xl">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{hello}</h1>
-            <p className="mt-2 max-w-lg text-sm text-zinc-400">
+            <h1 className="text-2xl font-extrabold sm:text-3xl">{hello}</h1>
+            <p className="mt-2 max-w-lg text-sm text-white/70">
               {isClient
                 ? "Pick an active plan, quote, and reserve — campaigns and bookings in one place."
                 : "Work the commercial pipeline: proposed packs → active plan → quote → reservation."}
@@ -259,7 +258,7 @@ export function DashboardAdtech() {
             href={kpi.href}
             className="card-surface group p-4 transition-all hover:border-primary/30 hover:shadow-md sm:p-5"
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+            <p className="text-xs font-semibold text-muted">
               {kpi.label}
             </p>
             {kpi.value === "—" ? (
