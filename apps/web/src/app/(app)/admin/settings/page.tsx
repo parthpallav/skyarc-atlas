@@ -142,7 +142,7 @@ export default function AdminSettingsPage() {
                         on ? prev.filter((f) => f !== format) : [...prev, format]
                       );
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                       on
                         ? "border-amber-300 bg-amber-50 text-amber-950"
                         : "border-violet-200 bg-white text-slate-700 hover:bg-violet-50"
@@ -150,7 +150,7 @@ export default function AdminSettingsPage() {
                   >
                     {format}
                     {on ? (
-                      <span className="rounded bg-amber-200 px-1 py-px text-[9px] font-bold uppercase text-amber-900">
+                      <span className="rounded bg-amber-200 px-1 py-px text-xs font-bold text-amber-900">
                         Premium
                       </span>
                     ) : null}

@@ -343,6 +343,10 @@ export class ApiClient {
     }>(`/campaigns/${id}/ready-for-site-requests`, { method: "POST" });
   }
 
+  listClientOrganizations() {
+    return this.request<unknown[]>("/client-organizations");
+  }
+
   getCampaignCommitment(id: string) {
     return this.request<unknown>(`/campaigns/${id}/commitment`);
   }

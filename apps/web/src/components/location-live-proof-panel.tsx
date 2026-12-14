@@ -130,7 +130,7 @@ export function LocationLiveProofPanel({
 
   return (
     <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-card">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+      <p className="text-xs font-semibold text-muted">
         Live on site
       </p>
       <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
@@ -227,9 +227,9 @@ export function LocationLiveProofPanel({
                   className="h-full w-full object-cover"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6">
-                  <p className="truncate text-[10px] font-semibold text-white">{label}</p>
+                  <p className="truncate text-xs font-semibold text-white">{label}</p>
                   {flight ? (
-                    <p className="truncate text-[10px] text-white/80">{flight}</p>
+                    <p className="truncate text-xs text-white/80">{flight}</p>
                   ) : null}
                 </div>
               </a>

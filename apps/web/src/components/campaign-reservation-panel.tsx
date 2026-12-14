@@ -29,7 +29,7 @@ type Props = {
 const STATUS_LABEL: Record<string, string> = {
   HELD: "Held",
   CONFIRMED: "Confirmed",
-  PENDING_VENDOR_APPROVAL: "Awaiting approval",
+  PENDING_VENDOR_APPROVAL: "Awaiting confirmation",
   PARTIALLY_APPROVED: "Partly approved",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",
@@ -46,7 +46,7 @@ function summarize(bookings: BookingRow[]): string {
   const sites = (primary.items ?? []).length;
   const awaiting = (primary.items ?? []).some((i) => i.status === "PENDING_VENDOR_APPROVAL");
   const base = `${labelStatus(primary.status)}${sites ? ` · ${sites} site${sites === 1 ? "" : "s"}` : ""}`;
-  return awaiting ? `${base} · vendor action needed` : base;
+  return awaiting ? `${base} · awaiting confirmation` : base;
 }
 
 /**

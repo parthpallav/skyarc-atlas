@@ -1,5 +1,6 @@
 "use client";
 
+import { awaitingText } from "@/lib/status-labels";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -42,17 +43,14 @@ interface RequestRow {
   _count?: { items: number };
 }
 
-function requestStatusMeta(row: RequestRow) {
+function requestStatusMeta(row: RequestRow, gaps: boolean) {
   if (
-    showJourneyGaps() &&
+    gaps &&
     (row.needsVendorAction ||
       (row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) > 0))
   ) {
     return {
-      label:
-        (row.pendingVendorItemCount ?? 0) > 0
-          ? `Vendor pending · ${row.pendingVendorItemCount}`
-          : "Vendor pending",
+      label: awaitingText(row.pendingVendorItemCount ?? 0),
       className: "bg-amber-50 text-amber-900 border-amber-200",
     };
   }
@@ -69,7 +67,7 @@ function requestStatusMeta(row: RequestRow) {
     };
   }
   return {
-    label: row.canApprove ? "Needs your approval" : "Pending",
+    label: row.canApprove ? "Needs your approval" : "Awaiting confirmation",
     className: "bg-amber-50 text-amber-900 border-amber-200",
   };
 }
@@ -82,8 +80,8 @@ function flightLabel(start?: string | null, end?: string | null) {
   return a || b || "Dates not set";
 }
 
-function isActionableRequestRow(row: RequestRow) {
-  if (!showJourneyGaps()) {
+function isActionableRequestRow(row: RequestRow, gaps: boolean) {
+  if (!gaps) {
     return (
       Boolean(row.isSiteRequest) ||
       row.status === "DRAFT" ||
@@ -100,21 +98,21 @@ function isActionableRequestRow(row: RequestRow) {
   );
 }
 
-function isPendingAction(row: RequestRow) {
-  if (!showJourneyGaps()) return row.status === "DRAFT";
+function isPendingAction(row: RequestRow, gaps: boolean) {
+  if (!gaps) return row.status === "DRAFT";
   return (
     row.status === "DRAFT" ||
     (row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) > 0)
   );
 }
 
-function matchesFilter(row: RequestRow, filter: ListFilter) {
+function matchesFilter(row: RequestRow, filter: ListFilter, gaps: boolean) {
   if (filter === "ALL") return true;
   if (filter === "PENDING") {
-    return showJourneyGaps() ? isPendingAction(row) : row.status === "DRAFT";
+    return gaps ? isPendingAction(row, gaps) : row.status === "DRAFT";
   }
   if (filter === "APPROVED") {
-    return showJourneyGaps()
+    return gaps
       ? row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) === 0
       : row.status === "APPROVED";
   }
@@ -124,21 +122,23 @@ function matchesFilter(row: RequestRow, filter: ListFilter) {
 
 export default function RequestsPage() {
   const { isVendor, isInternal } = usePermissions();
+  // Media owners must always see plan sites waiting on them.
+  const gaps = isVendor || showJourneyGaps();
   const [searchTerm, setSearchTerm] = useState("");
-  const [listFilter, setListFilter] = useState<ListFilter>(showJourneyGaps() ? "PENDING" : "ALL");
+  const [listFilter, setListFilter] = useState<ListFilter>(gaps ? "PENDING" : "ALL");
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ["site-requests", searchTerm],
+    queryKey: ["site-requests", searchTerm, gaps],
     queryFn: async () => {
       const client = createWebApiClient();
       const result = await client.listMediaPlans(1, 100, searchTerm.trim() || undefined);
-      return (result.data as RequestRow[]).filter(isActionableRequestRow);
+      return (result.data as RequestRow[]).filter((row) => isActionableRequestRow(row, gaps));
     },
     // Near real-time: pick up vendor/admin approvals without a full refresh
     refetchInterval: (query) => {
       const rows = query.state.data as RequestRow[] | undefined;
-      const pending = showJourneyGaps()
-        ? (rows?.some((r) => isPendingAction(r)) ?? false)
+      const pending = gaps
+        ? (rows?.some((r) => isPendingAction(r, gaps)) ?? false)
         : (rows?.some((r) => r.status === "DRAFT") ?? false);
       return pending ? 12_000 : false;
     },
@@ -146,20 +146,20 @@ export default function RequestsPage() {
 
   const rows = data ?? [];
   const requests = useMemo(
-    () => rows.filter((r) => matchesFilter(r, listFilter)),
-    [rows, listFilter]
+    () => rows.filter((r) => matchesFilter(r, listFilter, gaps)),
+    [rows, listFilter, gaps]
   );
 
   const stats = useMemo(() => {
-    const pending = rows.filter((r) => isPendingAction(r)).length;
+    const pending = rows.filter((r) => isPendingAction(r, gaps)).length;
     const approved = rows.filter((r) =>
-      showJourneyGaps()
+      gaps
         ? r.status === "APPROVED" && (r.pendingVendorItemCount ?? 0) === 0
         : r.status === "APPROVED"
     ).length;
     const rejected = rows.filter((r) => r.status === "REJECTED").length;
     return { total: rows.length, pending, approved, rejected };
-  }, [rows]);
+  }, [rows, gaps]);
 
   const filters: { id: ListFilter; label: string; count?: number }[] = [
     { id: "PENDING", label: "Needs action", count: stats.pending },
@@ -172,13 +172,6 @@ export default function RequestsPage() {
     <div className="space-y-4 pb-16 sm:pb-8">
       <PageHeader
         title="Site Requests"
-        description={
-          isVendor
-            ? "Inbound asks on your inventory — including current-plan lines still waiting on you"
-            : isInternal
-              ? "Soft-hold site requests plus current plans with vendor lines still pending"
-              : "Soft-hold asks from Locations. Separate from campaign media plans."
-        }
         action={
           <Link href="/locations" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
             <MapPin className="h-4 w-4 text-primary" />
@@ -195,7 +188,7 @@ export default function RequestsPage() {
           { label: "Rejected", value: stats.rejected },
         ].map((kpi) => (
           <div key={kpi.label} className="card-surface px-3 py-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+            <p className="text-xs font-semibold text-muted">
               {kpi.label}
             </p>
             <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{kpi.value}</p>
@@ -241,7 +234,7 @@ export default function RequestsPage() {
                 {f.label}
                 {typeof f.count === "number" ? (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                       on ? "bg-primary text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
@@ -305,10 +298,10 @@ export default function RequestsPage() {
       {!isLoading && !error && requests.length > 0 ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {requests.map((row) => {
-            const status = requestStatusMeta(row);
+            const status = requestStatusMeta(row, gaps);
             const siteCount = row._count?.items ?? 0;
             const href =
-              showJourneyGaps() &&
+              gaps &&
               row.status === "APPROVED" &&
               (row.pendingVendorItemCount ?? 0) > 0
                 ? `/campaigns/${row.campaignId}/plans/${row.id}`
@@ -324,7 +317,7 @@ export default function RequestsPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${status.className}`}
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${status.className}`}
                       >
                         {status.label}
                       </span>
@@ -343,26 +336,26 @@ export default function RequestsPage() {
 
                   <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-lg bg-amber-50/80 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      <p className="flex items-center gap-1 text-xs font-semibold text-muted">
                         <MapPin className="h-3 w-3" />
                         Sites
                       </p>
                       <p className="mt-0.5 font-medium text-slate-800">
                         {siteCount} {siteCount === 1 ? "site" : "sites"}
-                        {pendingLines > 0 ? ` · ${pendingLines} vendor pending` : " held"}
+                        {pendingLines > 0 ? ` · ${pendingLines} awaiting confirmation` : " held"}
                       </p>
                       {row.totalBudget != null &&
                       row.status === "APPROVED" &&
                       pendingLines === 0 ? (
-                        <p className="text-[11px] text-muted">{formatInrCompact(row.totalBudget)}</p>
+                        <p className="text-xs text-muted">{formatInrCompact(row.totalBudget)}</p>
                       ) : (
-                        <p className="text-[11px] text-muted">
-                          {pendingLines > 0 ? "Awaiting vendor lines" : "Pricing after approval"}
+                        <p className="text-xs text-muted">
+                          {pendingLines > 0 ? "Awaiting confirmation" : "Pricing once confirmed"}
                         </p>
                       )}
                     </div>
                     <div className="rounded-lg bg-amber-50/80 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+                      <p className="flex items-center gap-1 text-xs font-semibold text-muted">
                         <CalendarDays className="h-3 w-3" />
                         Flight
                       </p>
@@ -372,9 +365,9 @@ export default function RequestsPage() {
                       {row.totalBudget != null &&
                       row.status === "APPROVED" &&
                       pendingLines === 0 ? (
-                        <p className="text-[11px] text-muted">{formatInr(row.totalBudget)}</p>
+                        <p className="text-xs text-muted">{formatInr(row.totalBudget)}</p>
                       ) : (
-                        <p className="text-[11px] text-muted">Soft hold active</p>
+                        <p className="text-xs text-muted">Reserved for you</p>
                       )}
                     </div>
                   </div>

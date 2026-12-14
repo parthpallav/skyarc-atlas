@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteIllustration } from "@/components/site-illustration";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
@@ -226,7 +228,7 @@ export default function RequestDetailPage() {
           Site Requests
         </Link>
         <span
-          className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${status.className}`}
+          className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${status.className}`}
         >
           {status.label}
         </span>
@@ -342,7 +344,7 @@ export default function RequestDetailPage() {
             {!isClient && !isVendor ? (
               <button
                 type="button"
-                className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
                 disabled={deleteMutation.isPending}
                 onClick={() => setDeleteOpen(true)}
                 title="Delete request"
@@ -356,7 +358,7 @@ export default function RequestDetailPage() {
 
       <section className="card-surface grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
         <div>
-          <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1 text-xs font-semibold text-muted">
             <CalendarDays className="h-3 w-3" />
             Flight
           </p>
@@ -365,7 +367,7 @@ export default function RequestDetailPage() {
           </p>
         </div>
         <div>
-          <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1 text-xs font-semibold text-muted">
             <MapPin className="h-3 w-3" />
             Sites held
           </p>
@@ -374,7 +376,7 @@ export default function RequestDetailPage() {
           </p>
         </div>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Value</p>
+          <p className="text-xs font-semibold text-muted">Value</p>
           <p className="mt-1 text-sm font-semibold tabular-nums text-slate-900">
             {pricingReady || !isVendor
               ? totalAllocated > 0
@@ -413,15 +415,15 @@ export default function RequestDetailPage() {
                       />
                     </div>
                   ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-muted sm:h-24 sm:w-24">
-                      <MapPin className="h-5 w-5 opacity-50" />
+                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg sm:h-24 sm:w-24">
+                      <SiteIllustration seed={item.location?.id ?? item.id} compact />
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-mono text-[11px] font-semibold text-primary">
+                        <p className="font-mono text-xs font-semibold text-primary">
                           {item.location?.skyarcSiteCode ?? "SKY"}
                         </p>
                         <p className="truncate font-semibold text-slate-900">
@@ -433,7 +435,7 @@ export default function RequestDetailPage() {
                         <p className="mt-0.5 text-xs text-slate-600">{siteSpec(item)}</p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <span className="inline-flex rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-800">
+                        <span className="inline-flex rounded-full border border-violet-100 bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-800">
                           {INVENTORY_BUCKET_LABELS[bucket].replace(/s$/, "")}
                         </span>
                         {(pricingReady || !isVendor) && item.budgetAllocated > 0 ? (
@@ -446,7 +448,7 @@ export default function RequestDetailPage() {
                     {item.location ? (
                       <Link
                         href={`/locations/${item.location.id}`}
-                        className="mt-2 inline-flex text-[11px] font-semibold text-primary hover:underline"
+                        className="mt-2 inline-flex text-xs font-semibold text-primary hover:underline"
                       >
                         Open location
                       </Link>

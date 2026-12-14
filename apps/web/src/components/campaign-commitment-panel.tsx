@@ -1,8 +1,10 @@
 "use client";
 
+import { CheckCircle2, Clock3, MapPin, XCircle } from "lucide-react";
+import { Fact } from "@/components/fact";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createWebApiClient } from "@/lib/api";
-import { formatDateIn } from "@/lib/dates";
+import { formatDeadline } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 type CommitmentSummary = {
@@ -28,6 +30,12 @@ type CommitmentSummary = {
   customerAcceptance?: { present: boolean; note: string };
   disclaimer?: string;
 };
+
+/** Turns a stored status code into plain words. */
+function statusLabel(code: string): string {
+  const words = code.toLowerCase().replace("vendor", "owner").replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export function CampaignCommitmentPanel({
   campaignId,
@@ -84,7 +92,7 @@ export function CampaignCommitmentPanel({
         ? "Scheduled (marked live)"
         : "Live campaign"
       : data.lifecycleStatus === "PENDING_APPROVAL"
-        ? "Pending approvals / commitments"
+        ? "Awaiting confirmation"
         : data.lifecycleStatus ?? "Draft";
 
   const forClient = audience === "client";
@@ -93,19 +101,14 @@ export function CampaignCommitmentPanel({
     <section className="rounded-xl border border-primary/15 bg-white">
       <div className="border-b border-primary/10 px-4 py-3">
         <h2 className="text-base font-bold text-slate-900">
-          {forClient ? "Holds & commitments" : "Inventory commitments"}
+          Reservations
         </h2>
-        <p className="mt-0.5 text-sm text-muted">
-          {forClient
-            ? "Sites soft-held or confirmed on your current plan for these flight dates. Going live is handled by Skyarc."
-            : "Holds and vendor confirmations for the current plan. Approving sites does not make the campaign live — use Mark live when ready."}
-        </p>
       </div>
       <div className="space-y-3 p-4 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide",
+              "rounded-full border px-2.5 py-0.5 text-xs font-semibold",
               data.lifecycleStatus === "ACTIVE"
                 ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                 : "border-amber-200 bg-amber-50 text-amber-900"
@@ -113,41 +116,24 @@ export function CampaignCommitmentPanel({
           >
             {liveLabel}
           </span>
-          {data.currentPlan ? (
-            <span className="text-slate-600">
-              Current plan: <span className="font-medium text-slate-900">{data.currentPlan.name}</span>{" "}
-              ({data.currentPlan.itemCount} sites)
-            </span>
-          ) : (
-            <span className="text-muted">No current plan selected</span>
-          )}
         </div>
 
         {(data.commitments ?? []).length === 0 ? (
-          <p className="text-muted">
-            {forClient
-              ? "No holds yet on this campaign. When Skyarc sets a current plan, soft-held sites appear here."
-              : "No holds or bookings yet. Set a current plan to soft-hold inventory for vendor approval."}
-          </p>
+          <p className="text-muted">No sites reserved yet.</p>
         ) : (
           <ul className="space-y-2">
             {(data.commitments ?? []).map((c) => (
               <li
                 key={c.bookingId}
-                className="rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2"
               >
-                <div className="flex flex-wrap justify-between gap-2">
-                  <span className="font-medium text-slate-900">{c.status}</span>
-                  <span className="text-xs text-muted">Execution: {c.executionStatus}</span>
-                </div>
-                <p className="mt-1 text-xs text-muted">
-                  {c.items.length} item(s)
-                  {c.holdExpiresAt
-                    ? ` · Hold expires ${formatDateIn(c.holdExpiresAt)}`
-                    : c.status === "CONFIRMED"
-                      ? " · Confirmed commitment"
-                      : ""}
-                </p>
+                <Fact icon={MapPin} label="Sites">{c.items.length}</Fact>
+                <span className="font-medium text-slate-900">{statusLabel(c.status)}</span>
+                {c.holdExpiresAt ? (
+                  <Fact icon={Clock3} label="Reserved until" className="text-xs text-muted">
+                    {formatDeadline(c.holdExpiresAt)}
+                  </Fact>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -155,27 +141,21 @@ export function CampaignCommitmentPanel({
 
         {data.activation ? (
           <div className="rounded-lg border border-primary/10 bg-primary/[0.03] px-3 py-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Launch readiness
-            </p>
-            <p className="mt-1 text-slate-700">
-              Confirmed {data.activation.checks.confirmedItemCount} · Pending vendor{" "}
-              {data.activation.checks.pendingVendorItemCount} · Rejected{" "}
-              {data.activation.checks.rejectedItemCount}
-            </p>
-            {!data.activation.ready && data.activation.blockers.length > 0 ? (
-              <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-amber-900">
-                {data.activation.blockers.map((b) => (
-                  <li key={b.code}>{b.message}</li>
-                ))}
-              </ul>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+              <Fact icon={CheckCircle2} label="Confirmed sites" className="text-emerald-700">
+                {data.activation.checks.confirmedItemCount} confirmed
+              </Fact>
+              <Fact icon={Clock3} label="Sites awaiting confirmation" className="text-amber-700">
+                {data.activation.checks.pendingVendorItemCount} waiting
+              </Fact>
+              {data.activation.checks.rejectedItemCount > 0 ? (
+                <Fact icon={XCircle} label="Unavailable sites" className="text-rose-700">
+                  {data.activation.checks.rejectedItemCount} unavailable
+                </Fact>
+              ) : null}
+            </div>
             {!forClient && canEdit && data.lifecycleStatus !== "ACTIVE" ? (
               <div className="mt-3 space-y-1.5">
-                <p className="text-xs text-muted">
-                  Vendor approvals alone do not launch the campaign. Mark live is the only step that
-                  sets status to Active.
-                </p>
                 <button
                   type="button"
                   className="btn-primary px-3 py-1.5 text-xs"
@@ -191,15 +171,6 @@ export function CampaignCommitmentPanel({
                 </button>
               </div>
             ) : null}
-            {forClient && data.activation ? (
-              <p className="mt-2 text-xs text-muted">
-                {data.activation.checks.pendingVendorItemCount > 0
-                  ? `${data.activation.checks.pendingVendorItemCount} site(s) still awaiting vendor confirmation.`
-                  : data.lifecycleStatus === "ACTIVE"
-                    ? "Campaign is live or scheduled."
-                    : "Waiting on Skyarc to mark the campaign live."}
-              </p>
-            ) : null}
             {markLive.isError ? (
               <p className="mt-2 text-xs text-red-700">
                 {markLive.error instanceof Error
@@ -210,10 +181,9 @@ export function CampaignCommitmentPanel({
           </div>
         ) : null}
 
-        {data.customerAcceptance ? (
+        {!forClient && data.customerAcceptance ? (
           <p className="text-xs text-muted">{data.customerAcceptance.note}</p>
         ) : null}
-        {data.disclaimer ? <p className="text-xs text-muted">{data.disclaimer}</p> : null}
       </div>
     </section>
   );

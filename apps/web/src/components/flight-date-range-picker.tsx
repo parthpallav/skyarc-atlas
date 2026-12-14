@@ -82,7 +82,7 @@ export function FlightDateRangePicker({
 
   return (
     <div className={`space-y-2 ${className}`}>
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Campaign dates</p>
+      <p className="text-xs font-semibold text-muted">Campaign dates</p>
       <p className="text-sm font-medium text-slate-900">{label}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-xs text-muted">

@@ -136,14 +136,20 @@ export function artworkGuidanceForType(
   const dual = opts?.dualScreen === true || type.includes("DUAL");
 
   if (digital) {
+    // Pixel height follows the face shape; each half of a dual screen is its own canvas.
+    const faceHeightFt = opts?.heightFt && dual ? opts.heightFt / 2 : opts?.heightFt;
+    const pixelHeight =
+      opts?.widthFt && faceHeightFt
+        ? Math.round((1920 * faceHeightFt) / opts.widthFt / 2) * 2
+        : 1080;
     if (dual) {
       return (
-        "1920 px width X 1080 px Height for upper | 1920 px width X 1080 px Height for Lower | Color Mode : RGB only | " +
+        `1920 px width X ${pixelHeight} px Height for upper | 1920 px width X ${pixelHeight} px Height for Lower | Color Mode : RGB only | ` +
         "DPI : 72 | File Size : 50 MB | Format : MP4 or Mov [H.264 Codec] | Frame Rate : 30 Fps, 60 Fps | Bitrate : 10 Mbps (VBR)"
       );
     }
     return (
-      "1920 px width X 1080 px Height | Color Mode : RGB only | DPI : 72 | File Size : 50 MB | " +
+      `1920 px width X ${pixelHeight} px Height | Color Mode : RGB only | DPI : 72 | File Size : 50 MB | ` +
       "Format : MP4 or Mov [H.264 Codec] | Frame Rate : 30 Fps, 60 Fps | Bitrate : 10 Mbps (VBR)"
     );
   }

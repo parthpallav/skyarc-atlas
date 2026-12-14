@@ -155,7 +155,7 @@ export function DigitalAvailabilityPanel({
             style={{ width: `${Math.min(100, (used / capacity) * 100)}%` }}
           />
         </div>
-        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700">
+        <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-700">
           {open}/{capacity}
         </span>
       </div>
@@ -169,7 +169,7 @@ export function DigitalAvailabilityPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p id="availability-heading" className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <p id="availability-heading" className="text-xs font-semibold text-muted">
             Digital availability
           </p>
           <p className="mt-1 text-sm font-semibold text-slate-900">
@@ -177,12 +177,12 @@ export function DigitalAvailabilityPanel({
             <span className="ml-2 font-normal text-muted">(flight window)</span>
           </p>
           <span
-            className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+            className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-xs font-bold ${badge.className}`}
           >
             {badge.label}
           </span>
         </div>
-        <p className="text-[11px] text-muted max-w-[14rem]">{formatFreshness(live?.computedAt)}</p>
+        <p className="text-xs text-muted max-w-[14rem]">{formatFreshness(live?.computedAt)}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -237,7 +237,7 @@ export function DigitalAvailabilityPanel({
         </div>
       )}
 
-      <ul className="flex flex-wrap gap-3 text-[11px] text-slate-600" aria-label="Legend">
+      <ul className="flex flex-wrap gap-3 text-xs text-slate-600" aria-label="Legend">
         {(Object.keys(UNIT_META) as UnitState[]).map((key) => (
           <li key={key} className="flex items-center gap-1.5">
             <span className={`inline-block h-2.5 w-2.5 border ${UNIT_META[key].color} ${UNIT_META[key].shape}`} />
@@ -278,7 +278,7 @@ export function DigitalAvailabilityPanel({
 
       {live?.dailySeries && live.dailySeries.length > 1 ? (
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Daily peak load</p>
+          <p className="text-xs font-semibold text-muted">Daily peak load</p>
           {uniformDays ? (
             <p className="mt-1 text-xs text-slate-700">Same occupancy across selected dates.</p>
           ) : (
@@ -289,9 +289,9 @@ export function DigitalAvailabilityPanel({
                   className="shrink-0 rounded-lg border border-violet-100 px-2 py-1.5 text-center"
                   title={`${day.date}: ${day.peakUsed}/${day.capacity} used`}
                 >
-                  <p className="text-[9px] text-muted">{day.date.slice(5)}</p>
+                  <p className="text-xs text-muted">{day.date.slice(5)}</p>
                   <p className="text-xs font-semibold tabular-nums">{day.remaining}</p>
-                  <p className="text-[9px] text-muted">free</p>
+                  <p className="text-xs text-muted">free</p>
                 </div>
               ))}
             </div>
@@ -317,7 +317,7 @@ export function DigitalAvailabilityPanel({
 function Stat({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border border-violet-50 bg-violet-50/40 px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="text-xs font-semibold text-muted">{label}</p>
       <p className="text-lg font-semibold tabular-nums text-slate-900">{value}</p>
     </div>
   );

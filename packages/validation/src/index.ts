@@ -280,7 +280,10 @@ export const createCampaignBodySchema = z.object({
   endDate: z.string().datetime().optional(),
 });
 
-export const updateCampaignBodySchema = createCampaignBodySchema.partial();
+export const updateCampaignBodySchema = createCampaignBodySchema.partial().extend({
+  /** Brand organisation allowed to view the campaign. Internal users only; null removes it. */
+  clientOrganizationId: uuidSchema.nullable().optional(),
+});
 
 export const updateCampaignBriefBodySchema = z.object({
   sourceText: z.string().optional(),

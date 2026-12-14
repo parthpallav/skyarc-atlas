@@ -54,7 +54,7 @@ export function LocationCampaignProof({
     <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-card">
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <p className="text-xs font-semibold text-muted">
             Plan history
           </p>
           <h3 className="mt-0.5 text-sm font-semibold text-slate-900">
@@ -98,14 +98,14 @@ export function LocationCampaignProof({
                   </p>
                   <p className="truncate text-xs text-muted">{subtitle}</p>
                   {flight ? (
-                    <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-600">
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-600">
                       <CalendarDays className="h-3 w-3 text-muted" aria-hidden />
                       {flight}
                     </p>
                   ) : null}
                 </div>
                 <span
-                  className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${statusStyle(c.planStatus)}`}
+                  className={`shrink-0 rounded-md border px-1.5 py-0.5 text-xs font-bold ${statusStyle(c.planStatus)}`}
                 >
                   {c.planStatus.toLowerCase()}
                 </span>

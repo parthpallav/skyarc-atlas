@@ -204,7 +204,7 @@ export default function AdminOrganizationsPage() {
                 <strong className="text-slate-700">{createdUserNotice.tempPassword}</strong>
               </p>
             </div>
-            <p className="text-[11px] text-muted">
+            <p className="text-xs text-muted">
               Share credentials or open Manage &amp; Credentials → Get Reset Link so they can set
               their own password on the public /reset-password page.
             </p>
@@ -263,7 +263,7 @@ export default function AdminOrganizationsPage() {
                 </td>
                 <td className="px-4 py-3">
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
                       org.status === "ACTIVE"
                         ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         : "bg-red-50 text-red-700 border border-red-200"

@@ -79,7 +79,7 @@ export function SiteDemandSignals({
           : `In ${inActivePlans} media plans`;
 
   const chipBase =
-    "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold";
+    "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold";
 
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`}>

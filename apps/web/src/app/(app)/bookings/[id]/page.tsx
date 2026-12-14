@@ -165,7 +165,7 @@ export default function BookingDetailPage() {
         <StatusCard title="Execution" value={booking.executionStatus ?? "NOT_STARTED"} />
         <StatusCard
           title="Campaign readiness"
-          value={liveOnAir ? "On air" : needsVendor ? "Awaiting vendor approval" : needsCreative ? "Creative required" : "Preparing"}
+          value={liveOnAir ? "On air" : needsVendor ? "Awaiting site confirmation" : needsCreative ? "Creative required" : "Preparing"}
         />
       </section>
 
@@ -175,7 +175,7 @@ export default function BookingDetailPage() {
           <ul className="mt-2 list-disc pl-5 space-y-1">
             {booking.paymentStatus === "PENDING" ? <li>Complete payment to confirm your reservation.</li> : null}
             {needsVendor ? (
-              <li>Some sites are pending vendor approval. Rejected items will be released automatically.</li>
+              <li>Some sites are still awaiting confirmation. Rejected items will be released automatically.</li>
             ) : null}
             {needsCreative ? <li>Upload creative assets before the campaign can go live.</li> : null}
           </ul>
@@ -285,7 +285,7 @@ export default function BookingDetailPage() {
 function StatusCard({ title, value }: { title: string; value: string }) {
   return (
     <div className="rounded-xl border border-violet-100 bg-white px-4 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{title}</p>
+      <p className="text-xs font-semibold text-muted">{title}</p>
       <p className="mt-1 text-sm font-semibold text-slate-900">{value}</p>
     </div>
   );

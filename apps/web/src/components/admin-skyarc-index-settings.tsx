@@ -118,7 +118,7 @@ export function AdminSkyarcIndexSettings() {
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-900">{meta.label}</p>
-                    <p className="text-[11px] text-muted">{meta.description}</p>
+                    <p className="text-xs text-muted">{meta.description}</p>
                   </div>
                   <input
                     type="number"

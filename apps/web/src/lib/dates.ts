@@ -85,3 +85,17 @@ export function isoToYmd(value?: string | Date | null): string {
 export function todayYmd(): string {
   return isoToYmd(new Date());
 }
+
+/** "17/12/2026, 9:30 pm · in 2 days" style label for hold deadlines. */
+export function formatDeadline(value: string | Date, now: Date = new Date()): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const minutes = Math.round((date.getTime() - now.getTime()) / 60_000);
+  const time = date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  const stamp = `${formatDateIn(date)}, ${time}`;
+  if (minutes <= 0) return `${stamp} · expired`;
+  if (minutes < 60) return `${stamp} · in ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${stamp} · in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+  return `${stamp} · in ${Math.round(hours / 24)} days`;
+}

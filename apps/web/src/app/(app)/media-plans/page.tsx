@@ -3,17 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Layers,
-  MapPin,
-  PanelsTopLeft,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Search, X, Clock3 } from "lucide-react";
+import { BudgetFigure } from "@/components/budget-figure";
+import { SiteStrip, type PreviewSite } from "@/components/site-strip";
+import { Fact } from "@/components/fact";
 import { createWebApiClient } from "@/lib/api";
-import { formatInr, formatInrCompact } from "@/lib/format";
+import { formatInr } from "@/lib/format";
 import { formatDateIn } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { showJourneyGaps } from "@/lib/feature-flags";
@@ -27,6 +22,8 @@ interface MediaPlanListRow {
   name: string;
   status: string;
   totalBudget: number | null;
+  allocatedTotal?: number | null;
+  previewSites?: PreviewSite[];
   createdAt: string;
   campaignId: string;
   canApprove?: boolean;
@@ -127,7 +124,7 @@ export default function MediaPlansPage() {
       ? [
           {
             id: "VENDOR_PENDING" as const,
-            label: "Vendor pending",
+            label: "Awaiting confirmation",
             count: stats.vendorPending,
           },
         ]
@@ -138,11 +135,6 @@ export default function MediaPlansPage() {
     <div className="space-y-4 pb-16 sm:pb-8">
       <PageHeader
         title="Media Plans"
-        description={
-          isVendor
-            ? "Priced plans on your inventory after request approval"
-            : "Proposed mixes and priced packs — site requests live under Requests"
-        }
         action={
           <div className="flex flex-wrap items-center gap-1.5">
             <Link href="/requests" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
@@ -162,10 +154,10 @@ export default function MediaPlansPage() {
             { label: "Total", value: stats.total },
             { label: "Proposed", value: stats.proposed },
             { label: "Approved", value: stats.approved },
-            { label: "Vendor pending", value: stats.vendorPending },
+            { label: "Awaiting confirmation", value: stats.vendorPending },
           ].map((kpi) => (
             <div key={kpi.label} className="card-surface px-3 py-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {kpi.label}
               </p>
               <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{kpi.value}</p>
@@ -212,7 +204,7 @@ export default function MediaPlansPage() {
                 {f.label}
                 {typeof f.count === "number" ? (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                       on ? "bg-primary text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
@@ -289,15 +281,17 @@ export default function MediaPlansPage() {
                 key={plan.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} className="flex flex-1 flex-col p-4 sm:p-5">
+                <Link href={href} className="flex flex-1 flex-col">
+                  <SiteStrip sites={plan.previewSites ?? []} total={siteCount} />
+                  <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${status.className}`}
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${status.className}`}
                       >
                         {status.label}
                       </span>
-                      <h2 className="mt-2 truncate text-base font-semibold text-slate-900 group-hover:text-primary">
+                      <h2 className="mt-2 truncate font-display text-2xl font-bold text-slate-900 group-hover:text-primary">
                         {plan.name}
                       </h2>
                       <p className="mt-0.5 truncate text-xs text-muted">
@@ -310,38 +304,23 @@ export default function MediaPlansPage() {
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-violet-300 transition-colors group-hover:text-primary" />
                   </div>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <Layers className="h-3 w-3" />
-                        Sites
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {siteCount} {siteCount === 1 ? "site" : "sites"}
-                        {(plan.pendingVendorItemCount ?? 0) > 0
-                          ? ` · ${plan.pendingVendorItemCount} vendor pending`
-                          : null}
-                      </p>
-                      <p className="text-[11px] text-muted">
-                        {plan.totalBudget != null
-                          ? formatInrCompact(plan.totalBudget)
-                          : "Budget TBD"}
-                      </p>
+                  {plan.allocatedTotal != null ? (
+                    <div className="mt-4">
+                      <BudgetFigure spent={plan.allocatedTotal} budget={plan.totalBudget} />
                     </div>
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <CalendarDays className="h-3 w-3" />
-                        Flight
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {flightLabel(plan.campaign?.startDate, plan.campaign?.endDate)}
-                      </p>
-                      {plan.totalBudget != null ? (
-                        <p className="text-[11px] text-muted">{formatInr(plan.totalBudget)}</p>
-                      ) : (
-                        <p className="text-[11px] text-muted">Open to refine</p>
-                      )}
-                    </div>
+                  ) : null}
+
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-800">
+                    <Fact icon={MapPin} label="Sites">{siteCount}</Fact>
+                    <Fact icon={CalendarDays} label="Campaign dates">
+                      {flightLabel(plan.campaign?.startDate, plan.campaign?.endDate)}
+                    </Fact>
+                    {(plan.pendingVendorItemCount ?? 0) > 0 ? (
+                      <Fact icon={Clock3} label="Sites awaiting confirmation" className="text-amber-700">
+                        {plan.pendingVendorItemCount}
+                      </Fact>
+                    ) : null}
+                  </div>
                   </div>
                 </Link>
               </article>

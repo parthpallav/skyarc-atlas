@@ -37,7 +37,7 @@ function ChipList({
   items?: string[];
   premiumCheck?: (item: string) => boolean;
 }) {
-  if (!items?.length) return <span className="text-slate-400">—</span>;
+  if (!items?.length) return <span className="text-slate-500">—</span>;
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
       {items.map((item) => {
@@ -45,11 +45,11 @@ function ChipList({
         return (
           <span
             key={item}
-            className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+            className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700"
           >
             {item}
             {premium ? (
-              <span className="rounded border border-amber-200 bg-amber-100 px-1 py-px text-[9px] font-bold uppercase tracking-wide text-amber-800">
+              <span className="rounded border border-amber-200 bg-amber-100 px-1 py-px text-xs font-bold text-amber-800">
                 Premium
               </span>
             ) : null}
@@ -70,7 +70,7 @@ function EmbeddedBriefLayers({ brief }: { brief?: CampaignSummaryBrief | null })
   return (
     <div className="space-y-4">
       <div>
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-primary">
+        <p className="flex items-center gap-1.5 text-xs font-bold text-primary">
           <Target className="h-3.5 w-3.5" />
           Goal
         </p>
@@ -79,29 +79,35 @@ function EmbeddedBriefLayers({ brief }: { brief?: CampaignSummaryBrief | null })
         </p>
       </div>
 
-      <div>
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
-          <Users className="h-3.5 w-3.5 text-primary" />
-          Who
-        </p>
-        <ChipList items={brief?.targetAudience} />
-      </div>
-
-      <div className="space-y-3 border-t border-primary/10 pt-3">
+      {brief?.targetAudience?.length ? (
         <div>
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-muted">
+            <Users className="h-3.5 w-3.5 text-primary" />
+            Who
+          </p>
+          <ChipList items={brief.targetAudience} />
+        </div>
+      ) : null}
+
+      <div className="space-y-3">
+        {brief?.geographicFocus?.length ? (
+        <div>
+          <p className="flex items-center gap-1.5 text-xs font-bold text-muted">
             <MapPin className="h-3.5 w-3.5 text-primary" />
             Where
           </p>
-          <ChipList items={brief?.geographicFocus} />
+          <ChipList items={brief.geographicFocus} />
         </div>
+        ) : null}
+        {brief?.preferredFormats?.length ? (
         <div>
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-muted">
             <Layers className="h-3.5 w-3.5 text-primary" />
             Formats
           </p>
-          <ChipList items={brief?.preferredFormats} premiumCheck={isPremiumFormat} />
+          <ChipList items={brief.preferredFormats} premiumCheck={isPremiumFormat} />
         </div>
+        ) : null}
       </div>
 
       {hasMore ? (
@@ -115,7 +121,7 @@ function EmbeddedBriefLayers({ brief }: { brief?: CampaignSummaryBrief | null })
           <div className="mt-3 space-y-3 pl-1">
             {brief?.kpis?.length ? (
               <div>
-                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase text-muted">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <Flag className="h-3.5 w-3.5 text-primary" />
                   KPIs
                 </p>
@@ -124,7 +130,7 @@ function EmbeddedBriefLayers({ brief }: { brief?: CampaignSummaryBrief | null })
             ) : null}
             {brief?.constraints?.length ? (
               <div>
-                <p className="text-[10px] font-semibold uppercase text-muted">Constraints</p>
+                <p className="text-xs font-semibold text-muted">Constraints</p>
                 <ChipList items={brief.constraints} />
               </div>
             ) : null}
@@ -171,7 +177,7 @@ export function CampaignSummary({
       <h2 className="text-base font-bold text-slate-900">Campaign summary</h2>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-3.5">
-          <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted">
+          <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <Building2 className="h-3.5 w-3.5 text-primary" />
             Brand
           </dt>
@@ -181,7 +187,7 @@ export function CampaignSummary({
           ) : null}
         </div>
         <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-3.5">
-          <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted">
+          <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <IndianRupee className="h-3.5 w-3.5 text-emerald-600" />
             Maximum budget
           </dt>
@@ -193,7 +199,7 @@ export function CampaignSummary({
           ) : null}
         </div>
         <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-3.5">
-          <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted">
+          <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <CalendarDays className="h-3.5 w-3.5 text-primary" />
             Campaign dates
           </dt>
@@ -204,7 +210,7 @@ export function CampaignSummary({
           </dd>
         </div>
         <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-3.5">
-          <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-muted">
+          <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <Clock className="h-3.5 w-3.5 text-primary" />
             Duration
           </dt>

@@ -9,11 +9,14 @@
   --skyarc-purple-light: #c084fc;
   --skyarc-purple-muted: #e9d5ff;
   --skyarc-black: #000000;
+  /* Dusk sky behind the boards, and the sodium lamp that lights the chosen one. */
+  --skyarc-night: #17102b;
+  --skyarc-lamp: #ffb020;
   --skyarc-surface: #f5f3ff;
   --skyarc-card: #ffffff;
   --skyarc-border: #e9d5ff;
   --skyarc-text: #1a1a1a;
-  --skyarc-muted: #6b7280;
+  --skyarc-muted: #555c6b;
   --skyarc-on-dark: #ffffff;
   --skyarc-on-dark-muted: #a1a1aa;
   --skyarc-success: #10b981;
@@ -25,7 +28,7 @@
   --card: var(--skyarc-card);
   --primary: var(--skyarc-purple);
   --muted: var(--skyarc-muted);
-  --sidebar: var(--skyarc-black);
+  --sidebar: var(--skyarc-night);
 }
 
 html,
@@ -70,6 +73,28 @@ body {
 
   .btn-secondary {
     @apply inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-violet-200 hover:bg-violet-50 rounded-lg transition-colors;
+  }
+
+  .route-pin {
+    @apply flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md;
+    background: var(--skyarc-night);
+  }
+  .route-pin[data-on="true"] {
+    @apply z-10 h-9 w-9 text-sm;
+    background: var(--skyarc-lamp);
+    color: var(--skyarc-night);
+    box-shadow: 0 0 0 6px rgb(255 176 32 / 0.35);
+  }
+
+  .night-board {
+    background: var(--skyarc-night);
+    color: #fff;
+  }
+
+  /* Carries the header colour to both edges of the page. */
+  .night-bleed {
+    box-shadow: 0 0 0 100vmax var(--skyarc-night);
+    clip-path: inset(0 -100vmax);
   }
 
   .card-surface {
@@ -192,22 +217,6 @@ body {
     font-weight: 700;
     letter-spacing: 0.02em;
   }
-}
-
-@keyframes dashboard-glow {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.75;
-    transform: scale(1.08);
-  }
-}
-
-.dashboard-hero-glow {
-  animation: dashboard-glow 7s ease-in-out infinite;
 }
 
 .dashboard-mini-map,
@@ -390,5 +399,55 @@ body {
 
   .atlas-loader-static {
     display: block !important;
+  }
+}
+
+/*
+ * Motion: one gentle arrival per screen, bars that fill, and cards that lift
+ * under the pointer. All of it is off for people who prefer reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* "backwards" leaves no transform behind, so fixed sheets still work. */
+  main > * {
+    animation: rise-in 0.35s ease-out backwards;
+  }
+  main > * > * {
+    animation: rise-in 0.4s ease-out 0.05s backwards;
+  }
+  .bar-fill {
+    transform-origin: left;
+    animation: bar-fill 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s backwards;
+  }
+  .sheet-up {
+    animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  article.card-surface {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .route-pin {
+    transition: width 0.2s ease, height 0.2s ease, box-shadow 0.3s ease, background-color 0.2s ease;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  article.card-surface:hover {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
   }
 }

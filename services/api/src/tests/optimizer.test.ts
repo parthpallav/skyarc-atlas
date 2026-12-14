@@ -146,7 +146,7 @@ describe("optimizeMediaPlan", () => {
     ).toEqual(["cheap-1", "cheap-2"]);
   });
 
-  it("keeps at least 60% of allocated budget on Skyarc-catalog sites when possible", () => {
+  it("moves a partner-heavy plan to the 60/40 Skyarc split", () => {
     const result = optimizeMediaPlan(
       [
         {
@@ -156,7 +156,7 @@ describe("optimizeMediaPlan", () => {
           rateAmount: 200_000,
           road: "Corridor A",
           inventoryType: "STATIC_BILLBOARD",
-          skyarcCatalog: false,
+          skyarcOwned: false,
         },
         {
           inventoryId: "vendor-b",
@@ -165,7 +165,7 @@ describe("optimizeMediaPlan", () => {
           rateAmount: 200_000,
           road: "Corridor B",
           inventoryType: "STATIC_BILLBOARD",
-          skyarcCatalog: false,
+          skyarcOwned: false,
         },
         {
           inventoryId: "skyarc-a",
@@ -174,7 +174,7 @@ describe("optimizeMediaPlan", () => {
           rateAmount: 200_000,
           road: "Corridor C",
           inventoryType: "DIGITAL_BILLBOARD",
-          skyarcCatalog: true,
+          skyarcOwned: true,
           premiumSite: true,
         },
         {
@@ -184,7 +184,7 @@ describe("optimizeMediaPlan", () => {
           rateAmount: 200_000,
           road: "Corridor D",
           inventoryType: "UNIPOLE",
-          skyarcCatalog: true,
+          skyarcOwned: true,
           premiumSite: true,
         },
         {
@@ -194,10 +194,10 @@ describe("optimizeMediaPlan", () => {
           rateAmount: 100_000,
           road: "Corridor E",
           inventoryType: "KIOSK",
-          skyarcCatalog: true,
+          skyarcOwned: true,
         },
       ],
-      { totalBudget: 500_000, maxLocations: 4, minLocations: 3, minSkyarcBudgetMixPercent: 60 }
+      { totalBudget: 500_000, maxLocations: 4, minLocations: 3, skyarcBudgetTargetPercent: 60 }
     );
 
     const mix = budgetMixPercent(
@@ -206,8 +206,8 @@ describe("optimizeMediaPlan", () => {
         included: item.inventoryId.startsWith("skyarc"),
       }))
     );
-    expect(mix).toBeGreaterThanOrEqual(60);
-    expect(result.items.every((item) => item.inventoryId.startsWith("skyarc"))).toBe(true);
+    expect(mix).toBeGreaterThanOrEqual(55);
+    expect(mix).toBeLessThanOrEqual(65);
   });
 
   it("does not spend the last slot on a dear site that would wipe leftover", () => {

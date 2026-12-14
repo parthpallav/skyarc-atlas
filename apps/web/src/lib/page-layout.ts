@@ -27,7 +27,7 @@ export function workspaceBodyGrid(gridColsClass: string) {
 }
 
 export const workspacePanel = cn(
-  "flex flex-col rounded-xl border border-primary/15 bg-white/95",
+  "flex min-w-0 flex-col rounded-xl border border-primary/15 bg-white/95",
   "md:min-h-0 md:flex-1 md:overflow-hidden"
 );
 

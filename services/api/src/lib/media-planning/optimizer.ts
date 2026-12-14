@@ -1,14 +1,15 @@
 import {
   DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
   budgetMixPercent,
+  inventoryTypeBucket,
 } from "@skyarc/shared";
 
 export interface MediaPlanConstraints {
   totalBudget: number;
   minLocations?: number;
   maxLocations?: number;
-  /** Target minimum % of allocated budget on Skyarc-catalog (SKY-) sites. */
-  minSkyarcBudgetMixPercent?: number;
+  /** Target % of allocated budget on Skyarc-owned sites; the rest goes to partners. */
+  skyarcBudgetTargetPercent?: number;
 }
 
 export interface InventoryCandidate {
@@ -19,7 +20,7 @@ export interface InventoryCandidate {
   road?: string | null;
   inventoryType?: string | null;
   goalFit?: number;
-  skyarcCatalog?: boolean;
+  skyarcOwned?: boolean;
   premiumSite?: boolean;
 }
 
@@ -83,7 +84,7 @@ function packScore(
   const coverage = road && !usedRoads.has(road) ? 18 : 0;
   const mix = !usedBuckets.has(bucket) ? 12 : 0;
   const premium = candidate.premiumSite ? 14 : 0;
-  const skyarc = candidate.skyarcCatalog ? 6 : 0;
+  const skyarc = candidate.skyarcOwned ? 6 : 0;
   return quality * 0.7 + coverage + mix + premium + skyarc;
 }
 
@@ -91,52 +92,50 @@ function selectedMixPercent(selected: InventoryCandidate[]): number {
   return budgetMixPercent(
     selected.map((row) => ({
       budgetAllocated: row.rateAmount,
-      included: row.skyarcCatalog === true,
+      included: row.skyarcOwned === true,
     }))
   );
 }
 
-function enforceMinSkyarcBudgetMix(
+function skyarcGap(selected: InventoryCandidate[], targetPercent: number): number {
+  return Math.abs(selectedMixPercent(selected) - targetPercent);
+}
+
+/**
+ * Exchange sites until the Skyarc share is as close to the target as the budget
+ * allows, in either direction. Site count and budget limit are preserved.
+ */
+function balanceSkyarcShare(
   selected: InventoryCandidate[],
   pool: InventoryCandidate[],
   totalBudget: number,
-  minPercent: number
+  targetPercent: number
 ): InventoryCandidate[] {
-  if (minPercent <= 0 || selected.length === 0) return selected;
+  let working = selected;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const gap = skyarcGap(working, targetPercent);
+    if (gap <= SPLIT_TOLERANCE_PERCENT) break;
 
-  const working = [...selected];
-  let spare = pool.filter(
-    (row) => !working.some((pick) => pick.inventoryId === row.inventoryId)
-  );
-
-  const allocated = () => working.reduce((sum, row) => sum + row.rateAmount, 0);
-
-  for (let attempt = 0; attempt < 40 && selectedMixPercent(working) < minPercent; attempt++) {
-    const nonSkyarc = working
-      .filter((row) => !row.skyarcCatalog)
-      .sort(
-        (a, b) =>
-          (a.goalFit ?? a.score) - (b.goalFit ?? b.score) ||
-          a.rateAmount - b.rateAmount
-      );
-    if (nonSkyarc.length === 0) break;
-
-    const victim = nonSkyarc[0]!;
-    const currentTotal = allocated();
-    const replacement = spare
-      .filter((row) => row.skyarcCatalog && row.rateAmount > 0)
-      .filter((row) => currentTotal - victim.rateAmount + row.rateAmount <= totalBudget)
-      .sort((a, b) => (b.goalFit ?? b.score) - (a.goalFit ?? a.score))[0];
-
-    if (!replacement) break;
-
-    const victimIndex = working.findIndex((row) => row.inventoryId === victim.inventoryId);
-    if (victimIndex < 0) break;
-    working[victimIndex] = replacement;
-    spare = spare.filter((row) => row.inventoryId !== replacement.inventoryId);
-    spare.push(victim);
+    const spent = working.reduce((sum, row) => sum + row.rateAmount, 0);
+    const spare = pool.filter(
+      (row) => row.rateAmount > 0 && !working.some((pick) => pick.inventoryId === row.inventoryId)
+    );
+    const options = working.flatMap((victim) =>
+      spare
+        .filter(
+          (row) =>
+            row.skyarcOwned !== victim.skyarcOwned &&
+            spent - victim.rateAmount + row.rateAmount <= totalBudget
+        )
+        .map((row) => {
+          const next = working.map((pick) => (pick === victim ? row : pick));
+          return { next, gap: skyarcGap(next, targetPercent), quality: qualityOf(row) };
+        })
+    );
+    const best = options.sort((a, b) => a.gap - b.gap || b.quality - a.quality)[0];
+    if (!best || best.gap >= gap) break;
+    working = best.next;
   }
-
   return working;
 }
 
@@ -144,10 +143,44 @@ function roadKey(candidate: InventoryCandidate): string {
   return (candidate.road ?? "").trim().toLowerCase();
 }
 
+/** No single site should take more than this share when others are available. */
+const MAX_SITE_SHARE = 0.45;
+/** A site may cost this many times an even split of the budget per requested site. */
+const FAIR_SHARE_STRETCH = 1.8;
+/** Plans rarely go past this, so it bounds how thin the even split gets. */
+const TYPICAL_PLAN_SITES = 8;
+/** How far from the Skyarc target a plan may sit before sites are exchanged. */
+const SPLIT_TOLERANCE_PERCENT = 5;
+/** Beyond the minimum, a site must be close in quality to those already chosen. */
+const QUALITY_FLOOR = 0.8;
+/** Kept unspent for the planner's own additions once the plan is nearly complete. */
+const LEFTOVER_FLOOR = 40_000;
+
+function qualityOf(row: InventoryCandidate): number {
+  return row.goalFit ?? row.score;
+}
+
+function cheapestTotal(rows: InventoryCandidate[], count: number): number {
+  if (count <= 0) return 0;
+  return rows
+    .map((row) => row.rateAmount)
+    .sort((a, b) => a - b)
+    .slice(0, count)
+    .reduce((sum, rate) => sum + rate, 0);
+}
+
+/** Narrow a pool by a preference, but never to nothing. */
+function prefer<Row extends InventoryCandidate>(
+  pool: Row[],
+  test: (row: Row) => boolean
+): Row[] {
+  const kept = pool.filter(test);
+  return kept.length > 0 ? kept : pool;
+}
+
 /**
- * Packs a curated mix at real customer list prices.
- * After a minimum coverage set (roads + formats), leftover is left for the
- * planner to add from the available-site catalog — we do not stuff cheap fillers.
+ * Packs a mix of roads and formats at real customer prices, up to the number of
+ * sites asked for. Weak sites are never added just to use up the budget.
  */
 export function optimizeMediaPlan(
   candidates: InventoryCandidate[],
@@ -155,7 +188,7 @@ export function optimizeMediaPlan(
 ): OptimizerResult {
   const normalized = candidates.map((row) => ({
     ...row,
-    skyarcCatalog: row.skyarcCatalog === true,
+    skyarcOwned: row.skyarcOwned === true,
     premiumSite: row.premiumSite === true,
   }));
   const remaining = [...normalized];
@@ -165,37 +198,54 @@ export function optimizeMediaPlan(
   const minLocations = Math.min(constraints.minLocations ?? 3, maxLocations);
   const usedRoads = new Set<string>();
   const usedBuckets = new Set<string>();
-  /** Once mix is in, keep leftover under this so the catalog stays addable. */
-  const plannerChoiceBand = 200_000;
-  const leftoverFloor = 40_000;
+  const skyarcTarget =
+    constraints.skyarcBudgetTargetPercent ?? DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT;
+  const fairCap =
+    (constraints.totalBudget / Math.max(1, Math.min(maxLocations, TYPICAL_PLAN_SITES))) *
+    FAIR_SHARE_STRETCH;
+  // Only steer towards modest prices when there is a real choice of such sites.
+  const enoughModestSites =
+    remaining.filter((row) => row.rateAmount > 0 && row.rateAmount <= fairCap).length >=
+    minLocations * 2;
 
   while (selected.length < maxLocations) {
-    const affordable = remaining.filter(
+    let pool = remaining.filter(
       (candidate) => candidate.rateAmount > 0 && candidate.rateAmount <= leftover
     );
-    if (affordable.length === 0) break;
-
-    const mixReady =
-      selected.length >= minLocations && usedRoads.size >= 2 && usedBuckets.size >= 2;
-    if (mixReady && leftover < plannerChoiceBand) {
-      break;
+    if (selected.length >= minLocations) {
+      const average = selected.reduce((sum, row) => sum + qualityOf(row), 0) / selected.length;
+      pool = pool.filter((candidate) => qualityOf(candidate) >= average * QUALITY_FLOOR);
     }
+    if (pool.length === 0) break;
 
-    let pool = affordable;
-    if (mixReady) {
-      const coverage = affordable.filter((candidate) => {
-        const road = roadKey(candidate);
-        return (road && !usedRoads.has(road)) || !usedBuckets.has(bucketOf(candidate.inventoryType));
-      });
-      if (coverage.length === 0) break;
-      pool = coverage;
+    // Leave enough to still reach the minimum number of sites.
+    const stillNeeded = minLocations - selected.length - 1;
+    pool = prefer(pool, (candidate) => {
+      const others = remaining.filter((row) => row !== candidate && row.rateAmount > 0);
+      return candidate.rateAmount + cheapestTotal(others, stillNeeded) <= leftover;
+    });
+    pool = prefer(
+      pool,
+      (candidate) => candidate.rateAmount <= constraints.totalBudget * MAX_SITE_SHARE
+    );
+    // Buy from whichever side is behind the Skyarc / partner split.
+    const spent = selected.reduce((sum, row) => sum + row.rateAmount, 0);
+    const ownSpent = selected
+      .filter((row) => row.skyarcOwned)
+      .reduce((sum, row) => sum + row.rateAmount, 0);
+    const skyarcTurn = ownSpent * 100 <= spent * skyarcTarget;
+    pool = prefer(pool, (candidate) => (candidate.skyarcOwned === true) === skyarcTurn);
+    // Get one of each format the plan summary reports before doubling up.
+    const covered = new Set(selected.map((row) => inventoryTypeBucket(row.inventoryType)));
+    pool = prefer(pool, (candidate) => {
+      const format = inventoryTypeBucket(candidate.inventoryType);
+      return format !== "other" && !covered.has(format);
+    });
+    if (enoughModestSites) {
+      pool = prefer(pool, (candidate) => candidate.rateAmount <= fairCap);
     }
-
     if (selected.length >= Math.max(1, minLocations - 1)) {
-      const keepChoice = pool.filter(
-        (candidate) => leftover - candidate.rateAmount >= leftoverFloor
-      );
-      if (keepChoice.length > 0) pool = keepChoice;
+      pool = prefer(pool, (candidate) => leftover - candidate.rateAmount >= LEFTOVER_FLOOR);
     }
 
     pool.sort((a, b) => packScore(b, usedRoads, usedBuckets) - packScore(a, usedRoads, usedBuckets));
@@ -210,16 +260,17 @@ export function optimizeMediaPlan(
     if (leftover <= 0) break;
   }
 
-  const minSkyarcMix =
-    constraints.minSkyarcBudgetMixPercent ?? DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT;
-  const balanced = enforceMinSkyarcBudgetMix(
+  const balanced = balanceSkyarcShare(
     selected,
     normalized,
     constraints.totalBudget,
-    minSkyarcMix
+    skyarcTarget
   );
 
-  const items = balanced.map((candidate, index) => ({
+  const ranked = [...balanced].sort(
+    (a, b) => b.score - a.score || qualityOf(b) - qualityOf(a)
+  );
+  const items = ranked.map((candidate, index) => ({
     inventoryId: candidate.inventoryId,
     locationId: candidate.locationId,
     budgetAllocated: Math.max(0, candidate.rateAmount),

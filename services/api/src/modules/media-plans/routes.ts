@@ -25,12 +25,25 @@ import {
   holdInventoryForCampaign,
   releaseInventoryForCampaign,
   inventoryToGoalFitSite,
-  customerRateForInventory,
   toAlternativesJson,
   suggestedAddsForRemaining,
   availableSitesForPlan,
   parseInventorySpecs,
 } from "../../lib/media-planning/run-optimization.js";
+import { holdNote } from "../../lib/media-planning/pdf-content.js";
+import { holdMinutesForPlan } from "../../lib/media-planning/hold-policy.js";
+import {
+  canRespondAsSiteOwner,
+  canViewCampaign,
+  clientCampaignWhere,
+  redactBriefForSiteOwner,
+  restrictPlanToSiteOwner,
+} from "../../lib/media-planning/campaign-access.js";
+import {
+  flightPriceForInventory,
+  plannedSpend,
+} from "../../lib/media-planning/rates.js";
+import { sitePreview } from "../../lib/media-planning/site-preview.js";
 import { syncCampaignLifecycle } from "../../lib/media-planning/campaign-lifecycle.js";
 import {
   evaluateCampaignActivationReadiness,
@@ -60,7 +73,6 @@ import {
   canApproveMediaPlan,
   canMarkCampaignReadyForSiteRequests,
   canSendSiteRequestsToOwners,
-  canRespondToSiteRequest,
   canViewClientPricing,
   deriveSkyarcMarginPercent,
   effectiveSlotCapacity,
@@ -82,6 +94,11 @@ import {
   campaignPlanningLockedForApi,
   journeyGapsEnabled,
 } from "../../lib/journey-gaps.js";
+
+/** Proposals do not tie up inventory; current plans and site requests do. */
+function planHoldsInventory(status: string): boolean {
+  return status === "APPROVED" || status === "DRAFT";
+}
 
 /** Block brief/dates/plan mix/current-plan changes after Mark live (or complete/cancel). */
 function assertCampaignPlanningEditable(campaign: {
@@ -159,6 +176,8 @@ function serializeMediaPlan(
             id: string;
             name: string;
             road: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
             skyarcSiteCode?: string | null;
             organizationId: string | null;
             skyarcCommercialJson?: unknown;
@@ -298,6 +317,8 @@ function serializeMediaPlan(
         name: displayName,
         skyarcSiteCode,
         road: location.road,
+        latitude: location.latitude ?? null,
+        longitude: location.longitude ?? null,
         coverImageUrl: coverUrls.get(location.id) ?? null,
       },
       insights,
@@ -385,6 +406,9 @@ const mediaPlanInclude = {
                   id: true,
                   name: true,
                   road: true,
+                  city: true,
+                  latitude: true,
+                  longitude: true,
                   skyarcSiteCode: true,
                   organizationId: true,
                   skyarcCommercialJson: true,
@@ -462,9 +486,13 @@ async function loadDemandByLocationIds(
 export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
   fastify.get("/advertisers", { preHandler: [fastify.authenticate] }, async (request) => {
     if (!canReadLocations(request.user)) throw forbidden();
+    const visible = isClientUser(request.user)
+      ? clientCampaignWhere(request.user)
+      : undefined;
     const advertisers = await prisma.advertiser.findMany({
+      where: visible ? { campaigns: { some: visible } } : {},
       orderBy: { name: "asc" },
-      include: { _count: { select: { campaigns: true } } },
+      include: { _count: { select: { campaigns: visible ? { where: visible } : true } } },
     });
     return success(advertisers);
   });
@@ -476,6 +504,17 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       data: { name: body.name, categoryId: body.categoryId },
     });
     return success(advertiser);
+  });
+
+  /** Brand organisations a planner can share a campaign with. */
+  fastify.get("/client-organizations", { preHandler: [fastify.authenticate] }, async (request) => {
+    if (!isInternalUser(request.user)) throw forbidden();
+    const brands = await prisma.organization.findMany({
+      where: { type: "CLIENT", status: "ACTIVE" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+    return success(brands);
   });
 
   fastify.get("/campaigns", { preHandler: [fastify.authenticate] }, async (request) => {
@@ -515,9 +554,7 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
           ],
         }
       : {};
-    const clientScope = isClientUser(request.user)
-      ? { createdByUserId: request.user.id }
-      : {};
+    const clientScope = isClientUser(request.user) ? clientCampaignWhere(request.user) : {};
     const roleScope = { ...vendorScope, ...clientScope };
     const where =
       Object.keys(searchWhere).length > 0 && Object.keys(roleScope).length > 0
@@ -537,6 +574,18 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
             totalBudget: true,
             name: true,
             _count: { select: { items: true } },
+            items: {
+              orderBy: { rank: "asc" },
+              select: {
+                budgetAllocated: true,
+                inventory: {
+                  select: {
+                    inventoryType: true,
+                    screen: { select: { location: { select: { id: true, organizationId: true } } } },
+                  },
+                },
+              },
+            },
           },
           orderBy: { createdAt: "desc" },
           take: 3,
@@ -585,6 +634,16 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
                 totalBudget:
                   latestPlan.totalBudget != null ? Number(latestPlan.totalBudget) : null,
                 siteCount: latestPlan._count.items,
+                allocatedTotal:
+                  isVendorUser(request.user) && campaign.createdByUserId !== request.user.id
+                    ? null
+                    : plannedSpend(latestPlan.items),
+                previewSites: sitePreview(
+                  latestPlan.items,
+                  isVendorUser(request.user) && campaign.createdByUserId !== request.user.id
+                    ? (request.user.organizationId ?? "__none__")
+                    : undefined
+                ),
               }
             : null,
           _count: campaign._count,
@@ -609,6 +668,7 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
         mediaPlans: {
           include: {
             _count: { select: { items: true } },
+            items: { select: { budgetAllocated: true } },
           },
           orderBy: { createdAt: "desc" },
         },
@@ -616,26 +676,36 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
     });
     if (!campaign) throw notFound("Campaign not found");
     const ownsCampaign = campaign.createdByUserId === request.user.id;
-    if (isClientUser(request.user) && !ownsCampaign) throw forbidden();
+    if (!canViewCampaign(request.user, campaign)) throw forbidden();
     const briefIsRequest = isSiteRequestBrief(campaign.brief?.structuredRequirementsJson);
-    if (isVendorUser(request.user) && !ownsCampaign) {
-      // Allow inbound site requests that include this vendor's inventory
-      const inbound = await prisma.mediaPlanItem.findFirst({
+    // A media owner may open someone else's campaign only for requests that
+    // include its sites, and then sees only those plans and no client budget.
+    const siteOwnerOnly = isVendorUser(request.user) && !ownsCampaign;
+    let visiblePlans = campaign.mediaPlans;
+    if (siteOwnerOnly) {
+      const orgId = request.user.organizationId ?? "__none__";
+      const asked = await prisma.mediaPlanItem.findMany({
         where: {
-          mediaPlan: { campaignId: id, status: "DRAFT" },
-          inventory: {
-            screen: { location: { organizationId: request.user.organizationId ?? "__none__" } },
-          },
+          mediaPlan: { campaignId: id, status: { in: ["DRAFT", "APPROVED"] } },
+          inventory: { screen: { location: { organizationId: orgId } } },
         },
+        select: { mediaPlanId: true },
       });
-      if (!inbound) throw forbidden();
+      if (asked.length === 0) throw forbidden();
+      visiblePlans = campaign.mediaPlans.flatMap((plan) => {
+        const own = asked.filter((row) => row.mediaPlanId === plan.id).length;
+        return own > 0 ? [{ ...plan, _count: { items: own } }] : [];
+      });
     }
 
     // Active plan = explicitly APPROVED only (user chooses via Set as active).
-    const primaryPlan = campaign.mediaPlans.find((p) => p.status === "APPROVED") ?? null;
+    const primaryPlan = visiblePlans.find((p) => p.status === "APPROVED") ?? null;
 
     const serialized = {
       ...campaign,
+      brief: siteOwnerOnly && campaign.brief
+        ? redactBriefForSiteOwner(campaign.brief)
+        : campaign.brief,
       readyForSiteRequestsAt: campaign.readyForSiteRequestsAt,
       readyForSiteRequests: Boolean(campaign.readyForSiteRequestsAt),
       canMarkReady: canMarkCampaignReadyForSiteRequests(request.user),
@@ -650,14 +720,18 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       canEdit:
         canMutateCampaign(request.user, campaign) &&
         !campaignPlanningLockedForApi(campaign.lifecycleStatus),
-      mediaPlans: campaign.mediaPlans.map((plan) => ({
+      mediaPlans: visiblePlans.map(({ items, ...plan }) => ({
         ...plan,
+        allocatedTotal:
+          siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
+            ? null
+            : plannedSpend(items),
         isPrimary: primaryPlan?.id === plan.id,
         isRequestDraft:
           plan.status === "DRAFT" &&
           (briefIsRequest || plan.name.toLowerCase().includes("request")),
         totalBudget:
-          isVendorUser(request.user) && plan.status !== "APPROVED" && ownsCampaign
+          siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
             ? null
             : plan.totalBudget != null
               ? Number(plan.totalBudget)
@@ -701,10 +775,10 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       const id = uuidSchema.parse((request.params as { id: string }).id);
       const campaign = await prisma.campaign.findUnique({
         where: { id },
-        select: { id: true, createdByUserId: true },
+        select: { id: true, createdByUserId: true, clientOrganizationId: true },
       });
       if (!campaign) throw notFound("Campaign not found");
-      if (isClientUser(request.user) && campaign.createdByUserId !== request.user.id) {
+      if (!canViewCampaign(request.user, campaign)) {
         throw forbidden();
       }
       if (isVendorUser(request.user)) throw forbidden();
@@ -812,6 +886,9 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
         startDate: body.startDate ? new Date(body.startDate) : undefined,
         endDate: body.endDate ? new Date(body.endDate) : undefined,
         createdByUserId: request.user.id,
+        clientOrganizationId: isClientUser(request.user)
+          ? (request.user.organizationId ?? null)
+          : null,
         lifecycleStatus: isRequest ? "PENDING_APPROVAL" : "DRAFT",
         ...(body.briefText || hasStructured
           ? {
@@ -852,6 +929,16 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
 
     const body = updateCampaignBodySchema.parse(request.body ?? {});
     const advertiserId = await resolveAdvertiserId(body);
+    if (body.clientOrganizationId !== undefined) {
+      if (!isInternalUser(request.user)) throw forbidden();
+      if (body.clientOrganizationId) {
+        const brand = await prisma.organization.findFirst({
+          where: { id: body.clientOrganizationId, type: "CLIENT", status: "ACTIVE" },
+          select: { id: true },
+        });
+        if (!brand) throw validationError("Choose an active brand organisation.");
+      }
+    }
     const hasStructured = Boolean(
       body.structuredRequirements && Object.keys(body.structuredRequirements).length > 0
     );
@@ -861,6 +948,9 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       data: {
         ...(body.name ? { name: body.name } : {}),
         ...(advertiserId ? { advertiserId } : {}),
+        ...(body.clientOrganizationId !== undefined
+          ? { clientOrganizationId: body.clientOrganizationId }
+          : {}),
         ...(body.startDate ? { startDate: new Date(body.startDate) } : {}),
         ...(body.endDate ? { endDate: new Date(body.endDate) } : {}),
         ...(body.briefText || hasStructured
@@ -1032,7 +1122,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       })),
       user.id
     );
-    const serialized = serializeMediaPlan(plan, covers, {
+    let serialized = serializeMediaPlan(plan, covers, {
       showPricing: commercial?.showPricing ?? false,
       showScores: isInternalUser(user),
       forCustomer,
@@ -1068,10 +1158,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         };
       });
     }
-    const remainingBudget = hideVendorPricing ? 0 : (serialized.remainingBudget ?? 0);
     const campaign = await prisma.campaign.findUnique({
       where: { id: plan.campaignId },
       select: {
+        createdByUserId: true,
         id: true,
         name: true,
         startDate: true,
@@ -1081,7 +1171,14 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         brief: { select: { structuredRequirementsJson: true } },
       },
     });
-    const eligible = await loadEligibleInventory(prisma, {
+    const siteOwnerOnly = isVendorUser(user) && campaign?.createdByUserId !== user.id;
+    if (siteOwnerOnly) {
+      serialized = restrictPlanToSiteOwner(serialized, user.organizationId ?? "__none__");
+      serialized.summary = buildPlanSummary(serialized.items.map((item) => item.insights));
+    }
+    const remainingBudget =
+      hideVendorPricing || siteOwnerOnly ? 0 : (serialized.remainingBudget ?? 0);
+    const eligible = siteOwnerOnly ? [] : await loadEligibleInventory(prisma, {
       startDate: campaign?.startDate,
       endDate: campaign?.endDate,
     });
@@ -1105,9 +1202,14 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         )
       );
     }
+    const flightPrices = new Map(
+      eligible.map((inv) => [inv.id, flightPriceForInventory(inv, campaign ?? undefined)])
+    );
     const items = serialized.items.map((item) => ({
       ...item,
-      alternatives: (item.alternatives ?? []).map((alt) => {
+      alternatives: (item.alternatives ?? []).filter(
+        (alt) => siteOwnerOnly || flightPrices.has(String(alt.inventoryId))
+      ).map((alt) => {
         const locationId = typeof alt.locationId === "string" ? alt.locationId : undefined;
         const skyarcSiteCode =
           (locationId ? codeByLocation.get(locationId) : undefined) ??
@@ -1115,8 +1217,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
             typeof alt.skyarcSiteCode === "string" ? alt.skyarcSiteCode : null,
             locationId
           );
+        const price = flightPrices.get(String(alt.inventoryId));
         return {
           ...alt,
+          ...("rateAmount" in alt && price != null ? { rateAmount: price } : {}),
           skyarcSiteCode,
           locationName: siteNameForAudience(
             {
@@ -1168,8 +1272,8 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       ...serialized,
       items,
       remainingBudget,
-      suggestedAdds: sanitizeCatalog(suggestedAddsForRemaining(leftovers, remainingBudget, goal)),
-      availableSites: sanitizeCatalog(availableSitesForPlan(leftovers, remainingBudget, goal)),
+      suggestedAdds: sanitizeCatalog(suggestedAddsForRemaining(leftovers, remainingBudget, goal, campaign ?? undefined)),
+      availableSites: sanitizeCatalog(availableSitesForPlan(leftovers, remainingBudget, goal, campaign ?? undefined)),
       campaign: campaign
         ? {
             id: campaign.id,
@@ -1256,6 +1360,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               startDate: true,
               endDate: true,
               createdByUserId: true,
+              clientOrganizationId: true,
               lifecycleStatus: true,
               brief: { select: { structuredRequirementsJson: true } },
             },
@@ -1265,8 +1370,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       if (!plan) throw notFound("Media plan not found");
       const campaignMeta = plan.campaign as {
         createdByUserId?: string | null;
+        clientOrganizationId?: string | null;
         brief?: { structuredRequirementsJson?: unknown };
       };
+      if (!canViewCampaign(request.user, campaignMeta)) throw forbidden();
       const ownsCampaign = campaignMeta.createdByUserId === request.user.id;
       const orgId = request.user.organizationId;
       const ownedItemCount = isVendorUser(request.user)
@@ -1278,6 +1385,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         throw forbidden();
       }
 
+      // Lines the signed-in organisation owns and can therefore confirm.
+      const respondableItems = canRespondAsSiteOwner(request.user)
+        ? plan.items.filter((item) => item.inventory.screen.location.organizationId === orgId)
+        : [];
       const isSiteRequest =
         isSiteRequestBrief(campaignMeta.brief?.structuredRequirementsJson) ||
         plan.status === "DRAFT";
@@ -1296,25 +1407,18 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           ) &&
           canApproveMediaPlan(request.user) &&
           (plan.status === "DRAFT" || plan.status === "PROPOSED"),
-        canRespond: journeyGapsEnabled()
-          ? !campaignPlanningLockedForApi(
-              (serialized as { campaign?: { lifecycleStatus?: string } }).campaign
-                ?.lifecycleStatus
-            ) &&
-            canRespondToSiteRequest(request.user) &&
-            ownedItemCount > 0 &&
-            (plan.status === "DRAFT" ||
-              (plan.status === "APPROVED" &&
-                plan.items.some(
-                  (item) =>
-                    item.inventory.screen.location.organizationId === orgId &&
-                    ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") ===
-                      "PENDING"
-                )))
-          : canRespondToSiteRequest(request.user) &&
-            plan.status === "DRAFT" &&
-            ownedItemCount > 0,
-        ownedItemCount,
+        canRespond:
+          !campaignPlanningLockedForApi(
+            (serialized as { campaign?: { lifecycleStatus?: string } }).campaign?.lifecycleStatus
+          ) &&
+          respondableItems.length > 0 &&
+          (plan.status === "DRAFT" ||
+            (plan.status === "APPROVED" &&
+              respondableItems.some(
+                (item) =>
+                  ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") === "PENDING"
+              ))),
+        ownedItemCount: respondableItems.length,
         pricingVisible:
           !isVendorUser(request.user) || plan.status === "APPROVED",
       });
@@ -1362,6 +1466,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         },
       });
       if (!campaign) throw notFound("Campaign not found");
+      if (!canViewCampaign(request.user, campaign)) throw forbidden();
       if (isVendorUser(request.user) && campaign.createdByUserId !== request.user.id) {
         throw forbidden();
       }
@@ -1388,6 +1493,17 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         .filter((id): id is string => Boolean(id));
       const pdfPhotos = await pitchPhotoUrlsForLocations(env, locationIds, storage, 3);
 
+      const activeHold = await prisma.availabilityWindow.findFirst({
+        where: {
+          campaignId,
+          status: "HELD",
+          expiresAt: { gt: new Date() },
+          inventoryId: { in: plan.items.map((item) => item.inventoryId) },
+        },
+        orderBy: { expiresAt: "asc" },
+        select: { expiresAt: true },
+      });
+
       const { buildMediaPlanPdf } = await import("../../lib/media-planning/export-pdf.js");
       const pdfBudget =
         isVendorUser(request.user)
@@ -1404,7 +1520,9 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         endDate: campaign.endDate,
         generatedAt: new Date(),
         totalBudget: pdfBudget,
-        city: brief?.geographicFocus?.[0] ?? null,
+        siteCities: plan.items.map(
+          (item) => (item.inventory.screen.location as { city?: string | null }).city ?? null
+        ),
         brief,
         items: serialized.items.map((item) => {
           const locId = item.location?.id;
@@ -1412,7 +1530,11 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           const skyarcIndex = (item as { skyarcIndex?: { overallScore?: number } }).skyarcIndex;
           const whyThisSite =
             (item as { whyThisSite?: string | null }).whyThisSite ?? item.explanationText ?? null;
-          const listRate = item.pricing?.clientRate ?? null;
+          // List price for the same flight, so a strike-through only shows a real discount.
+          const rawItem = plan.items.find((row) => row.id === item.id);
+          const listRate = rawItem
+            ? flightPriceForInventory(rawItem.inventory, campaign)
+            : null;
           const planRate =
             item.budgetAllocated > 0 ? item.budgetAllocated : listRate;
           const dualScreen = Boolean((item as { dualScreen?: boolean }).dualScreen);
@@ -1427,6 +1549,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                 : null;
           return {
             rank: item.rank,
+            locationId: locId ?? null,
             productCode: item.location?.skyarcSiteCode ?? "—",
             inventoryType: item.inventoryType ?? "DIGITAL",
             locationName: item.location?.name ?? "—",
@@ -1459,11 +1582,17 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           };
         }),
         assumptions: [
-          "All prices are customer-facing list rates in Indian Rupees (₹).",
-          "GST, printing, mounting and power are extra unless stated in the commercial agreement.",
-          brief?.constraints?.length
-            ? `Campaign guardrails: ${brief.constraints.join("; ")}`
-            : "Sites are soft-held for the flight dates shown pending confirmation.",
+          "Prices are for the full flight, in Indian Rupees (₹).",
+          "Printing, mounting and power are extra unless stated in the commercial agreement.",
+          holdNote({
+            totalSites: serialized.items.length,
+            confirmed: serialized.items.filter((item) => item.approvalStatus === "APPROVED")
+              .length,
+            heldUntil: activeHold?.expiresAt ?? null,
+          }),
+          ...(brief?.constraints?.length
+            ? [`Campaign guardrails: ${brief.constraints.join("; ")}`]
+            : []),
         ],
       });
 
@@ -1505,30 +1634,27 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                 },
               },
             },
-            ...(journeyGapsEnabled()
-              ? [
-                  {
-                    status: "APPROVED" as const,
-                    items: {
-                      some: {
-                        approvalStatus: "PENDING" as const,
-                        inventory: {
-                          screen: {
-                            location: { organizationId: vendorOrgId },
-                          },
-                        },
-                      },
-                    },
+            {
+              status: "APPROVED" as const,
+              items: {
+                some: {
+                  approvalStatus: "PENDING" as const,
+                  inventory: {
+                    screen: { location: { organizationId: vendorOrgId } },
                   },
-                ]
-              : []),
+                },
+              },
+            },
           ],
         }
       : {};
+    const roleScope = isClientUser(request.user)
+      ? { campaign: clientCampaignWhere(request.user) }
+      : vendorScope;
     const where =
-      Object.keys(searchWhere).length > 0 && Object.keys(vendorScope).length > 0
-        ? { AND: [searchWhere, vendorScope] }
-        : { ...searchWhere, ...vendorScope };
+      Object.keys(searchWhere).length > 0 && Object.keys(roleScope).length > 0
+        ? { AND: [searchWhere, roleScope] }
+        : { ...searchWhere, ...roleScope };
 
     const [plans, total] = await Promise.all([
       prisma.mediaPlan.findMany({
@@ -1544,17 +1670,24 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               startDate: true,
               endDate: true,
               lifecycleStatus: true,
+              createdByUserId: true,
               advertiser: { select: { id: true, name: true } },
               brief: { select: { structuredRequirementsJson: true } },
             },
           },
-          ...(journeyGapsEnabled()
-            ? {
-                items: {
-                  select: { approvalStatus: true },
+          items: {
+            select: {
+              approvalStatus: true,
+              budgetAllocated: true,
+              inventory: {
+                select: {
+                  inventoryType: true,
+                  screen: { select: { location: { select: { id: true, organizationId: true } } } },
                 },
-              }
-            : {}),
+              },
+            },
+            orderBy: { rank: "asc" },
+          },
           _count: { select: { items: true } },
         },
       }),
@@ -1568,8 +1701,18 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           isSiteRequestBrief(briefJson) ||
           plan.status === "DRAFT" ||
           plan.name.toLowerCase().includes("request");
-        const base = {
-          ...plan,
+        const { items, ...planRow } = plan;
+        const siteOwnerOnly =
+          isVendorUser(request.user) && plan.campaign?.createdByUserId !== request.user.id;
+        const visibleItems = siteOwnerOnly
+          ? items.filter((item) => item.inventory.screen.location.organizationId === vendorOrgId)
+          : items;
+        const pendingVendorItemCount = visibleItems.filter(
+          (item) => item.approvalStatus === "PENDING"
+        ).length;
+        return {
+          ...planRow,
+          _count: { items: visibleItems.length },
           campaign: plan.campaign
             ? {
                 id: plan.campaign.id,
@@ -1581,35 +1724,23 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               }
             : null,
           totalBudget:
-            isVendorUser(request.user) && plan.status !== "APPROVED"
+            siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
               ? null
               : plan.totalBudget != null
                 ? Number(plan.totalBudget)
                 : null,
+          allocatedTotal:
+            siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
+              ? null
+              : plannedSpend(visibleItems),
           isSiteRequest,
-          canApprove:
-            canApproveMediaPlan(request.user) &&
-            (plan.status === "DRAFT" || plan.status === "PROPOSED"),
-        };
-        if (!journeyGapsEnabled()) {
-          return base;
-        }
-        const pendingVendorItemCount = (
-          plan as { items?: { approvalStatus: string }[] }
-        ).items?.filter((item) => item.approvalStatus === "PENDING").length ?? 0;
-        const { items: _items, ...planRest } = plan as typeof plan & {
-          items: { approvalStatus: string }[];
-        };
-        return {
-          ...planRest,
-          campaign: base.campaign,
-          totalBudget: base.totalBudget,
-          isSiteRequest: base.isSiteRequest,
+          previewSites: sitePreview(visibleItems),
           pendingVendorItemCount,
           needsVendorAction: plan.status === "APPROVED" && pendingVendorItemCount > 0,
           canApprove:
             !campaignPlanningLockedForApi(plan.campaign?.lifecycleStatus) &&
-            base.canApprove,
+            canApproveMediaPlan(request.user) &&
+            (plan.status === "DRAFT" || plan.status === "PROPOSED"),
         };
       }),
       listMeta(query.page, query.limit, total)
@@ -1751,6 +1882,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                 actorUserId: request.user.id,
                 tenantOrganizationId: request.user.organizationId ?? null,
                 requireVendorApproval: true,
+                ttlMinutes: holdMinutesForPlan("APPROVED"),
               }
             );
           } else {
@@ -1789,7 +1921,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
     "/campaigns/:campaignId/media-plans/:planId/respond",
     { preHandler: [fastify.authenticate] },
     async (request) => {
-      if (!canRespondToSiteRequest(request.user)) throw forbidden();
+      if (!canRespondAsSiteOwner(request.user)) throw forbidden();
       const campaignId = uuidSchema.parse((request.params as { campaignId: string }).campaignId);
       const planId = uuidSchema.parse((request.params as { planId: string }).planId);
       const body = respondSiteRequestBodySchema.parse(request.body);
@@ -1821,12 +1953,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         throw forbidden("This request has no inventory from your organization");
       }
 
-      const respondPool = journeyGapsEnabled()
-        ? ownedItems.filter(
-            (item) =>
-              ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") === "PENDING"
-          )
-        : ownedItems;
+      const respondPool = ownedItems.filter(
+        (item) =>
+          ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") === "PENDING"
+      );
 
       const targetIds = body.inventoryIds?.length
         ? respondPool
@@ -1835,7 +1965,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         : respondPool.map((item) => item.id);
       if (targetIds.length === 0) {
         throw validationError(
-          journeyGapsEnabled() && respondPool.length === 0
+          respondPool.length === 0
             ? "No pending sites left for your organization on this plan"
             : "No matching owned sites in this request"
         );
@@ -1854,14 +1984,29 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         // Drop rejected items from the plan so inventory is free
         await prisma.mediaPlanItem.deleteMany({ where: { id: { in: targetIds } } });
       } else {
+        const { skipped } = await holdInventoryForCampaign(
+          prisma,
+          campaignId,
+          inventoryIds,
+          "book",
+          {
+            mediaPlanId: planId,
+            actorUserId: request.user.id,
+            tenantOrganizationId: request.user.organizationId ?? null,
+          }
+        );
+        const taken = new Set(skipped);
+        const bookedIds = plan.items
+          .filter((item) => targetIds.includes(item.id) && !taken.has(item.inventoryId))
+          .map((item) => item.id);
+        if (bookedIds.length === 0) {
+          throw validationError(
+            "These sites are no longer free for the campaign dates, so they could not be confirmed."
+          );
+        }
         await prisma.mediaPlanItem.updateMany({
-          where: { id: { in: targetIds } },
+          where: { id: { in: bookedIds } },
           data: { approvalStatus: "APPROVED" },
-        });
-        await holdInventoryForCampaign(prisma, campaignId, inventoryIds, "book", {
-          mediaPlanId: planId,
-          actorUserId: request.user.id,
-          tenantOrganizationId: request.user.organizationId ?? null,
         });
       }
 
@@ -1951,14 +2096,17 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
 
       const nextInventoryIds = nextInventories.map((inv) => inv!.id);
       const budgetCap = plan.totalBudget != null ? Number(plan.totalBudget) : 0;
-      const nextRates = nextInventories.map((inv) => customerRateForInventory(inv!));
+      const flight = {
+        startDate: plan.campaign.startDate,
+        endDate: plan.campaign.endDate,
+      };
 
       const selectedSites = nextInventories
-        .map((inv) => inventoryToGoalFitSite(inv!))
+        .map((inv) => inventoryToGoalFitSite(inv!, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const leftoverSites = eligible
         .filter((inv) => !nextInventoryIds.includes(inv.id))
-        .map(inventoryToGoalFitSite)
+        .map((inv) => inventoryToGoalFitSite(inv, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const goal = parseCampaignGoal(
         plan.campaign.brief?.structuredRequirementsJson,
@@ -1967,29 +2115,30 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       );
       const goalAlts = assignGoalAlternatives(selectedSites, leftoverSites, goal);
 
+      // Only the swapped line changes site and price. It also needs a fresh
+      // approval, because the new site may belong to a different owner.
       await prisma.$transaction(
         plan.items.map((item, index) =>
           prisma.mediaPlanItem.update({
             where: { id: item.id },
             data: {
-              inventoryId: nextInventoryIds[index]!,
-              budgetAllocated: nextRates[index] ?? Number(item.budgetAllocated),
               alternativesJson: toAlternativesJson(goalAlts.get(nextInventoryIds[index]!) ?? []),
+              ...(item.id === itemId
+                ? {
+                    inventoryId: replacement.id,
+                    budgetAllocated: flightPriceForInventory(replacement, flight),
+                    approvalStatus: "PENDING" as const,
+                  }
+                : {}),
             },
           })
         )
       );
 
-      if (plan.campaign.startDate && plan.campaign.endDate) {
-        await prisma.availabilityWindow.deleteMany({
-          where: {
-            inventoryId: currentItem.inventoryId,
-            status: "BOOKED",
-            startDate: plan.campaign.startDate,
-            endDate: plan.campaign.endDate,
-          },
-        });
+      if (planHoldsInventory(plan.status)) {
+        await releaseInventoryForCampaign(prisma, campaignId, [currentItem.inventoryId]);
         await holdInventoryForCampaign(prisma, campaignId, [body.inventoryId], "hold", {
+          ttlMinutes: holdMinutesForPlan(plan.status),
           mediaPlanId: planId,
           actorUserId: request.user.id,
           tenantOrganizationId: request.user.organizationId ?? null,
@@ -2047,7 +2196,11 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       }
 
       const budgetCap = plan.totalBudget != null ? Number(plan.totalBudget) : 0;
-      const rate = customerRateForInventory(addition);
+      const flight = {
+        startDate: plan.campaign.startDate,
+        endDate: plan.campaign.endDate,
+      };
+      const rate = flightPriceForInventory(addition, flight);
 
       const location = addition.screen.location;
       const scoreRow = location.scores[0];
@@ -2069,11 +2222,11 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       const usedIds = new Set([...plan.items.map((item) => item.inventoryId), addition.id]);
       const leftoverSites = eligible
         .filter((inv) => !usedIds.has(inv.id))
-        .map(inventoryToGoalFitSite)
+        .map((inv) => inventoryToGoalFitSite(inv, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const selectedSites = [...plan.items.map((item) => item.inventoryId), addition.id]
         .map((inventoryId) => eligible.find((inv) => inv.id === inventoryId) ?? addition)
-        .map(inventoryToGoalFitSite)
+        .map((inv) => inventoryToGoalFitSite(inv, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const goal = parseCampaignGoal(
         plan.campaign.brief?.structuredRequirementsJson,
@@ -2093,11 +2246,14 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         },
       });
 
-      await holdInventoryForCampaign(prisma, campaignId, [addition.id], "hold", {
-        mediaPlanId: planId,
-        actorUserId: request.user.id,
-        tenantOrganizationId: request.user.organizationId ?? null,
-      });
+      if (planHoldsInventory(plan.status)) {
+        await holdInventoryForCampaign(prisma, campaignId, [addition.id], "hold", {
+          ttlMinutes: holdMinutesForPlan(plan.status),
+          mediaPlanId: planId,
+          actorUserId: request.user.id,
+          tenantOrganizationId: request.user.organizationId ?? null,
+        });
+      }
 
       const refreshed = await prisma.mediaPlan.findFirst({
         where: { id: planId, campaignId },

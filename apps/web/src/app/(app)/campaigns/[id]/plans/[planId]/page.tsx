@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteIllustration } from "@/components/site-illustration";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -13,6 +15,8 @@ import {
   Share2,
   Trash2,
   X,
+  IndianRupee,
+  Star,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { createWebApiClient } from "@/lib/api";
@@ -35,6 +39,8 @@ import {
 import { MediaPlanDetailSkeleton } from "@/components/ui/skeleton";
 import { SiteDemandSignals } from "@/components/site-demand-signals";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { PlanHighlightsStrip } from "@/components/plan-highlights-strip";
+import { planHighlights, swapDelta } from "@/lib/plan-highlights";
 import { cn } from "@/lib/utils";
 import {
   workspaceBodyGrid,
@@ -43,6 +49,12 @@ import {
   workspacePanelScroll,
   workspaceStickyHeader,
 } from "@/lib/page-layout";
+import { ConfirmationBadge } from "@/components/confirmation-badge";
+import { PlanRouteMap } from "@/components/plan-route-map";
+import { SpendBar } from "@/components/spend-bar";
+import { Fact } from "@/components/fact";
+import { formatIconForType } from "@/components/site-icons";
+import { scoreWord, siteStrengths } from "@/lib/site-verdict";
 
 interface PlanItemRow {
   id: string;
@@ -71,6 +83,8 @@ interface PlanItemRow {
     road?: string | null;
     junction?: string | null;
     coverImageUrl?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
   };
   whyThisSite?: string | null;
   skyarcIndex?: { overallScore?: number; overallConfidence?: number };
@@ -197,7 +211,7 @@ function SwapAlternativeCards({
 }) {
   if (!item.alternatives?.length) {
     return (
-      <p className="rounded-lg border border-dashed border-violet-200 bg-white/50 px-3 py-4 text-center text-[11px] text-muted">
+      <p className="rounded-lg border border-dashed border-violet-200 bg-white/50 px-3 py-4 text-center text-xs text-muted">
         No swap alternatives for this site.
       </p>
     );
@@ -209,6 +223,20 @@ function SwapAlternativeCards({
           alt.fitReason && alt.fitReason !== "Similar goal fit" ? alt.fitReason : null;
         const type = formatInventoryType(alt.inventoryType);
         const light = formatLighting(alt.lighting);
+        const delta = swapDelta(
+          { cost: item.budgetAllocated, score: item.skyarcIndex?.overallScore },
+          { cost: alt.rateAmount, score: alt.score }
+        );
+        const changes = [
+          delta.price == null
+            ? null
+            : delta.price === 0
+              ? "Same price"
+              : `${formatInr(Math.abs(delta.price))} ${delta.price > 0 ? "more" : "less"}`,
+          delta.score == null || delta.score === 0
+            ? null
+            : `Index ${delta.score > 0 ? "+" : ""}${delta.score}`,
+        ].filter(Boolean);
         const nextTotal = totalAllocated - item.budgetAllocated + (alt.rateAmount ?? 0);
         const overBy = planTotal > 0 ? nextTotal - planTotal : 0;
         const overBudget = overBy > 1;
@@ -235,11 +263,16 @@ function SwapAlternativeCards({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-900">{label}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted">
+                  <p className="mt-0.5 truncate text-xs text-muted">
                     {[alt.road, type, light].filter(Boolean).join(" · ") || "Alternative site"}
                   </p>
+                  {changes.length > 0 ? (
+                    <p className="mt-1 text-xs font-semibold text-slate-800">
+                      {changes.join(" · ")}
+                    </p>
+                  ) : null}
                   {reason ? (
-                    <p className="mt-1 text-[11px] leading-snug text-slate-600">{reason}</p>
+                    <p className="mt-1 text-xs leading-snug text-slate-600">{reason}</p>
                   ) : null}
                 </div>
                 <div className="shrink-0 text-right">
@@ -249,14 +282,14 @@ function SwapAlternativeCards({
                     </p>
                   ) : null}
                   {showScore && alt.goalFit != null ? (
-                    <p className="text-[10px] font-semibold text-primary">
+                    <p className="text-xs font-semibold text-primary">
                       Fit {Math.round(alt.goalFit)}
                     </p>
                   ) : null}
                   {overBudget ? (
-                    <p className="text-[10px] font-semibold text-red-700">Over {formatInr(overBy)}</p>
+                    <p className="text-xs font-semibold text-red-700">Over {formatInr(overBy)}</p>
                   ) : (
-                    <p className="text-[10px] font-semibold text-primary">Swap →</p>
+                    <p className="text-xs font-semibold text-primary">Swap →</p>
                   )}
                 </div>
               </div>
@@ -299,26 +332,6 @@ function planLifecycleBadge(status: string, isSiteRequest?: boolean) {
   };
 }
 
-function lineVendorApprovalBadge(status?: string | null) {
-  const value = (status ?? "PENDING").toUpperCase();
-  if (value === "APPROVED") {
-    return {
-      label: "Vendor ok",
-      className: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    };
-  }
-  if (value === "REJECTED") {
-    return {
-      label: "Vendor no",
-      className: "border-rose-200 bg-rose-50 text-rose-800",
-    };
-  }
-  return {
-    label: "Vendor pending",
-    className: "border-amber-200 bg-amber-50 text-amber-900",
-  };
-}
-
 function BudgetMeter({
   allocated,
   budget,
@@ -331,7 +344,7 @@ function BudgetMeter({
   overBy: number;
 }) {
   if (budget <= 0) return null;
-  const pct = Math.round((allocated / budget) * 100);
+  const pct = Math.floor((allocated / budget) * 100);
   const fillPct = Math.min(100, pct);
   const over = overBy > 1;
 
@@ -347,7 +360,7 @@ function BudgetMeter({
     >
       <div className="flex items-center gap-3">
         <p
-          className={`text-[11px] font-semibold uppercase tracking-wide shrink-0 ${
+          className={`text-xs font-semibold shrink-0 ${
             over ? "text-red-800" : leftover > 0 ? "text-amber-800" : "text-emerald-800"
           }`}
         >
@@ -376,7 +389,7 @@ function BudgetMeter({
           {over ? `+${formatInr(overBy)}` : leftover > 0 ? formatInr(leftover) : `${pct}%`}
         </p>
       </div>
-      <p className="text-[11px] text-slate-600 mt-1.5">
+      <p className="text-xs text-slate-600 mt-1.5">
         Calculated {formatInr(allocated)} of {formatInr(budget)} · {pct}% used
         {over ? " · swaps and adds still allowed" : leftover > 0 ? ` · ${formatInr(leftover)} left` : ""}
       </p>
@@ -392,7 +405,9 @@ function AvailableOptions({
   open,
   onToggle,
   onAdd,
+  embedded = false,
 }: {
+  embedded?: boolean;
   leftover: number;
   suggestedAdds: AvailableSite[];
   availableSites: AvailableSite[];
@@ -405,7 +420,8 @@ function AvailableOptions({
   if (availableSites.length === 0 && suggestedAdds.length === 0) return null;
 
   return (
-    <section className="card-surface overflow-hidden">
+    <section className="card-surface w-full min-w-0 overflow-hidden">
+      {embedded ? null : (
       <button
         type="button"
         onClick={onToggle}
@@ -414,7 +430,7 @@ function AvailableOptions({
       >
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900">Add sites</p>
-          <p className="text-[11px] text-muted mt-0.5">
+          <p className="text-xs text-muted mt-0.5">
             {availableSites.length} available
             {fitCount > 0 ? ` · ${fitCount} fit leftover` : ""}
             {leftover > 0 ? ` · ${formatInr(leftover)} remaining` : ""}
@@ -424,12 +440,13 @@ function AvailableOptions({
           className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
+      )}
 
       {open ? (
-        <div className="border-t border-violet-100 px-4 pb-4 space-y-3">
+        <div className="min-w-0 border-t border-violet-100 px-4 pb-4 space-y-3">
           {suggestedAdds.length > 0 ? (
             <div className="pt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 mb-2">
+              <p className="text-xs font-semibold text-amber-800 mb-2">
                 Fit leftover
               </p>
               <div className="flex gap-2 overflow-x-auto pb-1">
@@ -441,11 +458,11 @@ function AvailableOptions({
                     onClick={() => onAdd(site.inventoryId)}
                     className="text-left shrink-0 max-w-[11rem] rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 hover:border-primary disabled:opacity-60"
                   >
-                    <p className="text-[11px] font-mono font-semibold text-primary truncate">
+                    <p className="text-xs font-mono font-semibold text-primary truncate">
                       {site.skyarcSiteCode ?? site.locationName}
                     </p>
                     <p className="text-xs text-slate-800 truncate">{site.locationName}</p>
-                    <p className="text-[11px] text-muted truncate">
+                    <p className="text-xs text-muted truncate">
                       {formatInr(site.rateAmount)}
                       {site.lighting ? ` · ${formatLighting(site.lighting)}` : ""}
                     </p>
@@ -459,15 +476,15 @@ function AvailableOptions({
             {availableSites.map((site) => (
               <li key={site.inventoryId} className="py-2.5 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-mono font-semibold text-primary truncate">
+                  <p className="text-xs font-mono font-semibold text-primary truncate">
                     {site.skyarcSiteCode ?? site.locationName}
                   </p>
                   <p className="text-sm font-semibold text-slate-900 truncate">{site.locationName}</p>
-                  <p className="text-[11px] text-muted truncate">
+                  <p className="text-xs text-muted truncate">
                     {site.road ?? "Site"}
                     {site.fitReason ? ` · ${site.fitReason}` : ""}
                   </p>
-                  <p className="text-[11px] text-slate-600">{siteSpecLine(site)}</p>
+                  <p className="text-xs text-slate-600">{siteSpecLine(site)}</p>
                 </div>
                 <div className="shrink-0 text-right space-y-1">
                   <p className="text-sm font-semibold tabular-nums text-slate-900">
@@ -477,7 +494,7 @@ function AvailableOptions({
                     type="button"
                     disabled={pending}
                     onClick={() => onAdd(site.inventoryId)}
-                    className={`text-[11px] font-semibold rounded-lg px-2.5 py-1 disabled:opacity-60 ${
+                    className={`text-xs font-semibold rounded-lg px-2.5 py-1 disabled:opacity-60 ${
                       site.fitsRemaining
                         ? "bg-emerald-600 text-white hover:bg-emerald-500"
                         : "border border-red-300 bg-red-50 text-red-800 hover:border-red-400"
@@ -513,6 +530,7 @@ export default function MediaPlanDetailPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmCurrentOpen, setConfirmCurrentOpen] = useState(false);
 
   const {
     data: plan,
@@ -587,6 +605,8 @@ export default function MediaPlanDetailPage() {
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["media-plan", campaignId, planId], result.data as MediaPlanDetail);
+      // The action response lacks the viewer's own permissions (e.g. canRespond).
+      void queryClient.invalidateQueries({ queryKey: ["media-plan", campaignId, planId] });
       void queryClient.invalidateQueries({ queryKey: ["media-plans"] });
       void queryClient.invalidateQueries({ queryKey: ["campaign", campaignId] });
       void queryClient.invalidateQueries({ queryKey: ["locations"] });
@@ -600,6 +620,8 @@ export default function MediaPlanDetailPage() {
     },
     onSuccess: (result) => {
       queryClient.setQueryData(["media-plan", campaignId, planId], result.data as MediaPlanDetail);
+      // The action response lacks the viewer's own permissions (e.g. canRespond).
+      void queryClient.invalidateQueries({ queryKey: ["media-plan", campaignId, planId] });
       void queryClient.invalidateQueries({ queryKey: ["media-plans"] });
       void queryClient.invalidateQueries({ queryKey: ["locations"] });
     },
@@ -712,6 +734,11 @@ export default function MediaPlanDetailPage() {
   const planSummary = plan.summary;
 
   const isAdmin = !isClient && !isVendor;
+  const highlights = planHighlights({
+    items: planItems,
+    budget: planTotal,
+    available: availableSites,
+  });
   const selectedItem =
     planItems.find((i) => i.id === selectedItemId) ?? planItems[0] ?? null;
   const selectedIndex = selectedItem
@@ -768,8 +795,8 @@ export default function MediaPlanDetailPage() {
       ) : null}
       {showPendingVendor ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-          <span className="font-semibold">Request pending.</span> Sites held for this flight;
-          pricing after approval.
+          <span className="font-semibold">Request sent.</span> Sites reserved for these dates;
+          pricing once confirmed.
         </div>
       ) : null}
       {canRespond ? (
@@ -783,7 +810,7 @@ export default function MediaPlanDetailPage() {
           <div className="flex gap-1.5">
             <button
               type="button"
-              className="btn-secondary px-2.5 py-1.5 text-[11px]"
+              className="btn-secondary px-2.5 py-1.5 text-xs"
               disabled={respondMutation.isPending}
               onClick={() => respondMutation.mutate("REJECT")}
             >
@@ -791,7 +818,7 @@ export default function MediaPlanDetailPage() {
             </button>
             <button
               type="button"
-              className="btn-primary px-2.5 py-1.5 text-[11px]"
+              className="btn-primary px-2.5 py-1.5 text-xs"
               disabled={respondMutation.isPending}
               onClick={() => respondMutation.mutate("APPROVE")}
             >
@@ -804,13 +831,13 @@ export default function MediaPlanDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2">
           <p className="text-xs font-semibold text-slate-900">
             {plan.status === "PROPOSED"
-              ? "Set as current plan soft-holds sites for vendor approval. Campaign stays draft until Mark live."
+              ? "Setting this as the current plan reserves its sites while owners confirm."
               : "Site request — approve to book"}
           </p>
           <div className="flex gap-1.5">
             <button
               type="button"
-              className="btn-secondary px-2.5 py-1.5 text-[11px]"
+              className="btn-secondary px-2.5 py-1.5 text-xs"
               disabled={approveMutation.isPending}
               onClick={() => approveMutation.mutate("REJECTED")}
             >
@@ -818,9 +845,13 @@ export default function MediaPlanDetailPage() {
             </button>
             <button
               type="button"
-              className="btn-primary px-2.5 py-1.5 text-[11px]"
+              className="btn-primary px-2.5 py-1.5 text-xs"
               disabled={approveMutation.isPending}
-              onClick={() => approveMutation.mutate("APPROVED")}
+              onClick={() =>
+                plan.status === "PROPOSED"
+                  ? setConfirmCurrentOpen(true)
+                  : approveMutation.mutate("APPROVED")
+              }
             >
               {approveMutation.isPending
                 ? "…"
@@ -831,7 +862,7 @@ export default function MediaPlanDetailPage() {
           </div>
         </div>
       ) : null}
-      {isVendor && pricingReady ? (
+      {isVendor && pricingReady && !canRespond ? (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
           Approved — site rates visible for this flight.
         </div>
@@ -867,34 +898,23 @@ export default function MediaPlanDetailPage() {
             <p className="text-xs font-bold text-slate-900">
               Plan sites · {planItems.length}
             </p>
-            <p className="text-[10px] text-muted">
+            <p className="text-xs text-muted">
               {formatInr(totalAllocated)}
-              {overBy > 1
+              {isVendor
+                ? ""
+                : overBy > 1
                 ? ` · over ${formatInr(overBy)}`
                 : leftover > 0
                   ? ` · ${formatInr(leftover)} left`
                   : " · on budget"}
             </p>
           </div>
-          {planSummary ? (
-            <p className="text-right text-[10px] font-semibold text-primary">
-              Fit {Math.round(planSummary.avgOverallScore)}
-              <span className="block font-normal text-muted">plan avg</span>
-            </p>
-          ) : null}
         </div>
-        {planMix ? (
-          <p className="mt-1 text-[10px] text-muted">
-            {planMix.hoardings} static · {planMix.digital} digital · {planMix.kiosks} kiosk
-            {planMix.other ? ` · ${planMix.other} other` : ""}
-          </p>
-        ) : null}
       </div>
       <ul className={cn(workspacePanelScroll, "divide-y divide-violet-50")}>
         {planItems.map((item, idx) => {
           const score = item.skyarcIndex?.overallScore ?? item.insights?.overallScore;
           const on = selectedItem?.id === item.id;
-          const vendorBadge = lineVendorApprovalBadge(item.approvalStatus);
           return (
             <li key={item.id}>
               <button
@@ -905,7 +925,17 @@ export default function MediaPlanDetailPage() {
                   on ? "bg-primary/10" : "hover:bg-violet-50/80"
                 )}
               >
-                <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                  <span
+                    className={cn(
+                      "absolute left-0 top-0 z-10 flex h-5 w-5 items-center justify-center rounded-br-lg text-xs font-bold",
+                      on
+                        ? "bg-[var(--skyarc-lamp)] text-[var(--skyarc-night)]"
+                        : "bg-[var(--skyarc-night)] text-white"
+                    )}
+                  >
+                    {idx + 1}
+                  </span>
                   {item.location?.coverImageUrl ? (
                     <Image
                       src={item.location.coverImageUrl}
@@ -916,29 +946,35 @@ export default function MediaPlanDetailPage() {
                       unoptimized
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-slate-300">
-                      <MapPin className="h-4 w-4" />
-                    </div>
+                    <SiteIllustration
+                      seed={item.location?.id ?? item.id}
+                      inventoryType={item.inventoryType}
+                      compact
+                    />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-mono text-[10px] font-semibold text-primary">
-                    #{idx + 1} · {item.location?.skyarcSiteCode ?? "SKY"}
-                  </p>
                   <p className="truncate text-xs font-semibold text-slate-900">
                     {item.location?.name ?? "Site"}
                   </p>
-                  <p className="truncate text-[10px] text-muted">
-                    {item.location?.road ?? siteSpecLine(item)}
-                  </p>
-                  <span
-                    className={cn(
-                      "mt-1 inline-flex rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide",
-                      vendorBadge.className
-                    )}
+                  <Fact
+                    icon={formatIconForType(item.inventoryType)}
+                    label="Format"
+                    className="mr-1.5 mt-0.5 text-xs text-muted"
                   >
-                    {vendorBadge.label}
-                  </span>
+                    {item.location?.skyarcSiteCode ?? "SKY"}
+                  </Fact>
+                  <ConfirmationBadge status={item.approvalStatus} />
+                  {item.id === highlights.bestVisibilityId ? (
+                    <span className="ml-1 mt-1 inline-flex rounded bg-violet-100 px-1.5 py-0.5 text-xs font-bold text-violet-800">
+                      Top rated
+                    </span>
+                  ) : null}
+                  {showClientPricing && item.id === highlights.bestValueId ? (
+                    <span className="ml-1 mt-1 inline-flex rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-bold text-emerald-800">
+                      Best value
+                    </span>
+                  ) : null}
                 </div>
                 <div className="shrink-0 text-right">
                   {score != null ? (
@@ -949,7 +985,7 @@ export default function MediaPlanDetailPage() {
                     <p className="text-xs text-muted">—</p>
                   )}
                   {showClientPricing && siteRate(item) != null ? (
-                    <p className="text-[10px] font-semibold tabular-nums text-muted">
+                    <p className="text-xs font-semibold tabular-nums text-muted">
                       {formatInr(siteRate(item)!)}
                     </p>
                   ) : null}
@@ -973,106 +1009,84 @@ export default function MediaPlanDetailPage() {
     }
 
     const rate = siteRate(selectedItem);
+    const strengths = siteStrengths(selectedItem.insights?.metrics ?? []);
     const canEditMix = isAdmin && !planningLocked;
 
     return (
       <div className={cn(workspacePanel, "rounded-2xl shadow-sm")}>
-        {/* Hero photo — dominant visual for pitch */}
-        <div className="relative h-44 shrink-0 bg-slate-200 sm:h-52">
-          {selectedItem.location?.coverImageUrl ? (
-            <Image
-              src={selectedItem.location.coverImageUrl}
-              alt={selectedItem.location.name}
-              fill
-              className="object-cover"
-              sizes="(max-width: 768px) 100vw, 60vw"
-              unoptimized
-              priority
-            />
-          ) : (
-            <div className="flex h-full items-center justify-center bg-gradient-to-br from-violet-100 to-slate-100 text-slate-300">
-              <MapPin className="h-10 w-10" />
-            </div>
-          )}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 to-transparent px-4 pb-3 pt-10">
-            <p className="font-mono text-[11px] font-semibold text-violet-200">
-              {selectedItem.location?.skyarcSiteCode ?? "SKY"}
-              {selectedIndex >= 0 ? ` · Site ${selectedIndex + 1} of ${planItems.length}` : ""}
-            </p>
-            <h2 className="truncate text-lg font-bold text-white">
+        <div className={cn(workspacePanelScroll, "xl:grid xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)] xl:content-start")}>
+          <div className="min-w-0 xl:border-r xl:border-violet-100">
+          <div className="relative aspect-video w-full overflow-hidden bg-slate-200">
+            {selectedItem.location?.coverImageUrl ? (
+              <Image
+                src={selectedItem.location.coverImageUrl}
+                alt={selectedItem.location.name}
+                fill
+                className="object-cover"
+                sizes="(max-width: 768px) 100vw, 60vw"
+                unoptimized
+                priority
+              />
+            ) : (
+              <SiteIllustration
+                seed={selectedItem.location?.id ?? selectedItem.id}
+                inventoryType={selectedItem.inventoryType}
+                className="h-full w-full"
+              />
+            )}
+          </div>
+          <div className="border-b border-violet-100 px-4 py-3">
+            <h2 className="font-display text-2xl font-bold leading-tight text-slate-900">
               {selectedItem.location?.name}
             </h2>
-            <p className="truncate text-xs text-white/80">
-              {[selectedItem.location?.road, siteSpecLine(selectedItem)].filter(Boolean).join(" · ")}
-            </p>
+            <Fact
+              icon={formatIconForType(selectedItem.inventoryType)}
+              label="Format"
+              className="mt-0.5 whitespace-normal text-xs text-muted"
+            >
+              {siteSpecLine(selectedItem)}
+            </Fact>
           </div>
-        </div>
+          </div>
 
-        <div className={workspacePanelScroll}>
-          {/* Rate + Index — only customer-safe numbers */}
-          <div className="grid grid-cols-2 gap-px border-b border-violet-100 bg-violet-100">
-            <div className="bg-white px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Rate</p>
-              <p className="mt-0.5 text-xl font-extrabold tabular-nums text-slate-900">
-                {showClientPricing && rate != null ? formatInr(rate) : "—"}
-              </p>
-            </div>
-            <div className="bg-white px-4 py-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                Skyarc Index
-              </p>
-              <p className="mt-0.5 text-xl font-extrabold tabular-nums text-primary">
-                {selectedScore != null ? Math.round(selectedScore) : "—"}
-                <span className="text-sm font-semibold text-muted"> /100</span>
-              </p>
-            </div>
-          </div>
-          {(() => {
-            const vendorBadge = lineVendorApprovalBadge(selectedItem.approvalStatus);
-            return (
-              <div className="border-b border-violet-100 bg-white px-4 py-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                  Vendor approval
-                </p>
-                <span
-                  className={cn(
-                    "mt-1 inline-flex rounded border px-2 py-0.5 text-[11px] font-bold",
-                    vendorBadge.className
-                  )}
-                >
-                  {vendorBadge.label}
+          <div className="min-w-0">
+
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-violet-100 px-4 py-3">
+            <Fact icon={IndianRupee} label="Price for these dates">
+              <span className="text-lg font-extrabold tabular-nums text-slate-900">
+                {showClientPricing && rate != null ? formatInr(rate).replace("₹", "") : "—"}
+              </span>
+            </Fact>
+            <Fact icon={Star} label="Site rating">
+              <span className="text-lg font-extrabold text-primary">{scoreWord(selectedScore)}</span>
+              {selectedScore != null ? (
+                <span className="text-xs font-semibold text-muted">
+                  {Math.round(selectedScore)}/100
                 </span>
-              </div>
-            );
-          })()}
+              ) : null}
+            </Fact>
+            <ConfirmationBadge status={selectedItem.approvalStatus} />
+          </div>
 
           <div className="space-y-4 p-4">
-            {selectedWhy ? (
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                  Why this site
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-slate-700">{selectedWhy}</p>
-              </div>
+            {strengths ? (
+              <p className="text-sm font-semibold text-slate-800">{strengths}</p>
             ) : null}
 
             {selectedItem.insights && selectedItem.insights.metrics.length > 0 ? (
-              <div>
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                  Index breakdown
-                </p>
-                <SiteMetricsBars metrics={selectedItem.insights.metrics} />
-              </div>
+              <SiteMetricsBars metrics={selectedItem.insights.metrics} />
             ) : null}
 
-            <SiteDemandSignals demand={selectedItem.demand} audience={audience} />
+            {isInternal ? (
+              <SiteDemandSignals demand={selectedItem.demand} audience={audience} />
+            ) : null}
 
             {selectedItem.location ? (
               <Link
                 href={`/locations/${selectedItem.location.id}`}
                 className="inline-flex text-xs font-semibold text-primary hover:underline"
               >
-                Open full site page →
+                View full site →
               </Link>
             ) : null}
 
@@ -1085,10 +1099,10 @@ export default function MediaPlanDetailPage() {
                 >
                   <div>
                     <p className="text-xs font-bold text-slate-900">Replace this site</p>
-                    <p className="text-[10px] text-muted">
+                    <p className="text-xs text-muted">
                       {(selectedItem.alternatives?.length ?? 0) > 0
-                        ? `${selectedItem.alternatives!.length} alternatives with similar fit`
-                        : "No alternatives ranked yet"}
+                        ? `${selectedItem.alternatives!.length} similar options`
+                        : "No similar options"}
                     </p>
                   </div>
                   <ChevronDown
@@ -1110,7 +1124,7 @@ export default function MediaPlanDetailPage() {
                         showScore
                         planTotal={planTotal}
                         totalAllocated={totalAllocated}
-                        forCustomer
+                        forCustomer={isClient}
                         onSwap={(inventoryId) =>
                           swapMutation.mutate({ itemId: selectedItem.id, inventoryId })
                         }
@@ -1126,7 +1140,7 @@ export default function MediaPlanDetailPage() {
                 >
                   <div>
                     <p className="text-xs font-bold text-slate-900">Add another site</p>
-                    <p className="text-[10px] text-muted">
+                    <p className="text-xs text-muted">
                       {availableSites.length} available
                       {leftover > 0 ? ` · ${formatInr(leftover)} left in budget` : ""}
                     </p>
@@ -1144,17 +1158,12 @@ export default function MediaPlanDetailPage() {
                     open
                     onToggle={() => undefined}
                     onAdd={(inventoryId) => addMutation.mutate(inventoryId)}
+                    embedded
                   />
                 ) : null}
               </div>
-            ) : (
-              <BudgetMeter
-                allocated={totalAllocated}
-                budget={planTotal}
-                leftover={leftover}
-                overBy={overBy}
-              />
-            )}
+            ) : null}
+          </div>
           </div>
         </div>
       </div>
@@ -1163,28 +1172,28 @@ export default function MediaPlanDetailPage() {
 
   return (
     <div className={workspacePageRoot}>
-      <div className={workspaceStickyHeader}>
+      <div className="shrink-0 bg-[var(--skyarc-night)] px-4 py-4 text-white sm:px-5">
         <Link
           href={isDraftRequest || isVendor ? "/campaigns" : `/campaigns/${campaignId}`}
-          className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-slate-900"
+          className="inline-flex items-center gap-1 text-xs font-medium text-white/70 hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {isVendor || isDraftRequest ? "Requests" : "Campaign"}
         </Link>
 
         <div className="mt-1.5 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="w-full min-w-0 sm:w-auto sm:flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="font-display text-3xl font-bold leading-none text-white sm:text-4xl">
                 {displayName}
               </h1>
               <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusBadge.className}`}
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${statusBadge.className}`}
               >
                 {statusBadge.label}
               </span>
             </div>
-            {goalLabel ? <p className="mt-1 text-xs text-muted">{goalLabel}</p> : null}
+            {goalLabel ? <p className="mt-1 text-xs text-white/70">{goalLabel}</p> : null}
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -1229,7 +1238,7 @@ export default function MediaPlanDetailPage() {
             {isAdmin && !planningLocked ? (
               <button
                 type="button"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
                 disabled={deleteMutation.isPending}
                 onClick={() => setDeleteOpen(true)}
                 title="Delete plan"
@@ -1248,13 +1257,57 @@ export default function MediaPlanDetailPage() {
               : ""}
           </p>
         ) : null}
-        <div className="mt-1.5 space-y-1.5">{alerts}</div>
+        <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-8">
+          {showClientPricing ? (
+            <div className="shrink-0">
+              <p className="font-display text-4xl font-bold leading-none tabular-nums sm:text-5xl">
+                {formatInr(totalAllocated)}
+              </p>
+              {planTotal > 0 && !isVendor ? (
+                <p className="mt-1 text-xs text-white/60">of {formatInr(planTotal)} budget</p>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="min-w-0 flex-1">
+            {showClientPricing ? (
+              <SpendBar
+                items={planItems.map((item) => ({
+                  inventoryType: item.inventoryType,
+                  budgetAllocated: siteRate(item) ?? 0,
+                }))}
+                budget={isVendor ? 0 : planTotal}
+              />
+            ) : null}
+          </div>
+          {!isVendor ? (
+            <PlanHighlightsStrip
+              highlights={highlights}
+              showMoney={showClientPricing}
+              isCurrentPlan={plan.status === "APPROVED"}
+            />
+          ) : null}
+        </div>
+
+        <div className="mt-3 space-y-1.5">{alerts}</div>
       </div>
 
       {/* Fixed-height master–detail: list scrolls left, scoring/swap stay on the right */}
-      <div className={workspaceBodyGrid("md:grid-cols-[minmax(240px,34%)_1fr]")}>
-        <div className="flex flex-col md:min-h-0">{renderSiteList()}</div>
-        <div className="hidden min-h-0 flex-col md:flex">{renderDetailPane()}</div>
+      <div className={workspaceBodyGrid("md:grid-cols-[minmax(260px,32%)_minmax(0,1fr)]")}>
+        <div className="order-2 flex flex-col md:order-1 md:min-h-0">{renderSiteList()}</div>
+        <div className="order-1 flex min-w-0 flex-col gap-3 md:order-2 md:min-h-0">
+          <PlanRouteMap
+            className="h-52 shrink-0 md:h-[42%] md:min-h-[220px]"
+            pins={planItems.map((item) => ({
+              id: item.id,
+              name: item.location?.name ?? "Site",
+              latitude: item.location?.latitude,
+              longitude: item.location?.longitude,
+            }))}
+            selectedId={selectedItem?.id}
+            onSelect={selectSite}
+          />
+          <div className="hidden min-h-0 flex-1 flex-col md:flex">{renderDetailPane()}</div>
+        </div>
       </div>
 
       {/* Mobile: detail as sheet so list stays put */}
@@ -1266,9 +1319,9 @@ export default function MediaPlanDetailPage() {
             className="fixed inset-0 z-40 bg-slate-900/40 md:hidden"
             onClick={() => setMobileDetailOpen(false)}
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl border border-primary/20 bg-white shadow-2xl md:hidden">
+          <div className="sheet-up fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col rounded-t-2xl border border-primary/20 bg-white shadow-2xl md:hidden">
             <div className="flex items-center justify-between border-b border-violet-100 px-3 py-2">
-              <p className="text-sm font-bold text-slate-900">Site workspace</p>
+              <p className="text-sm font-bold text-slate-900">Site details</p>
               <button
                 type="button"
                 className="rounded-lg p-1.5 text-muted hover:bg-violet-50"
@@ -1284,6 +1337,18 @@ export default function MediaPlanDetailPage() {
         </>
       ) : null}
 
+      <ConfirmModal
+        open={confirmCurrentOpen}
+        title="Set as current plan"
+        description={`"${planName}" becomes the campaign's plan. Its ${planItems.length} sites are held for 72 hours while media owners confirm.`}
+        confirmLabel="Set as current"
+        busy={approveMutation.isPending}
+        onClose={() => setConfirmCurrentOpen(false)}
+        onConfirm={() => {
+          approveMutation.mutate("APPROVED");
+          setConfirmCurrentOpen(false);
+        }}
+      />
       <ConfirmModal
         open={deleteOpen}
         title="Delete media plan"

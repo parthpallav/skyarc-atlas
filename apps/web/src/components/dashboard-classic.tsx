@@ -240,22 +240,20 @@ export function DashboardClassic() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-zinc-950 text-white px-5 py-6 sm:px-8 sm:py-8">
-        <div className="dashboard-hero-glow pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-violet-600/40 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-fuchsia-500/20 blur-3xl" />
+      <section className="night-board night-bleed relative -mx-3.5 -mt-3.5 px-4 py-6 sm:-mx-6 sm:-mt-6 sm:px-6 sm:py-8 lg:-mx-8 lg:-mt-8 lg:px-8">
         <div className="relative flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
           <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] font-semibold text-violet-300">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-violet-300">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
               </span>
               Live network
             </div>
-            <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight">
+            <h1 className="mt-3 text-2xl sm:text-3xl font-extrabold">
               {hello}
             </h1>
-            <p className="mt-2 text-sm text-zinc-400 max-w-lg">
+            <p className="mt-2 text-sm text-white/70 max-w-lg">
               {isClient
                 ? "Your campaigns against live inventory — mix, corridors, and budget at a glance."
                 : "DOOH inventory, campaign flight, and corridor mix across your markets — the picture before you plan."}
@@ -308,7 +306,7 @@ export function DashboardClassic() {
             href={kpi.href}
             className="card-surface p-4 sm:p-5 hover:border-primary/30 hover:shadow-md transition-all group"
           >
-            <p className="text-[11px] uppercase tracking-wider text-muted font-semibold">{kpi.label}</p>
+            <p className="text-xs text-muted font-semibold">{kpi.label}</p>
             {kpi.value === "—" ? (
               <Skeleton className="h-8 w-20 rounded-md mt-2" />
             ) : (
@@ -485,6 +483,7 @@ export function DashboardClassic() {
               >
                 <LocationImage
                   src={location.coverImageUrl}
+                  illustrationSeed={location.id}
                   alt={location.name}
                   aspect="wide"
                   className={`w-full border-0 rounded-xl ${

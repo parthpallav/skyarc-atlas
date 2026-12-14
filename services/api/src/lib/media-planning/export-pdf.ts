@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
-import { formatInventoryType, formatLighting, isDigitalInventoryType } from "@skyarc/shared";
+import {
+  buildSiteScene,
+  formatInventoryType,
+  formatLighting,
+  isDigitalInventoryType,
+  SITE_ILLUSTRATION_LABEL,
+} from "@skyarc/shared";
 import type { ParsedCampaignBrief } from "../ai/campaign-brief-parse.js";
 import {
   artworkGuidanceForType,
@@ -13,9 +19,19 @@ import {
   proposalBadgeForIndex,
   resolveProposalRates,
 } from "./pdf-proposal.js";
+import {
+  briefGeography,
+  briefObjective,
+  cityLabel,
+  planHeadline,
+  siteRowLabel,
+} from "./pdf-content.js";
+import { campaignFlightDays, proposalTotals } from "./rates.js";
 
 export interface MediaPlanPdfLineItem {
   rank: number | null;
+  /** Seeds the illustration used when the site has no photograph. */
+  locationId?: string | null;
   productCode: string;
   inventoryType: string;
   locationName: string;
@@ -52,7 +68,8 @@ export interface MediaPlanPdfInput {
   endDate?: Date | null;
   generatedAt: Date;
   totalBudget: number | null;
-  city?: string | null;
+  /** Cities of the planned sites. */
+  siteCities?: Array<string | null>;
   brief?: ParsedCampaignBrief | null;
   items: MediaPlanPdfLineItem[];
   assumptions?: string[];
@@ -157,22 +174,6 @@ function formatDateIn(d?: Date | null): string {
   });
 }
 
-function briefObjective(brief?: ParsedCampaignBrief | null): string {
-  if (!brief?.objectives?.length) return "—";
-  return brief.objectives.join("; ");
-}
-
-function briefGeography(brief?: ParsedCampaignBrief | null): string {
-  if (!brief?.geographicFocus?.length) return "—";
-  return brief.geographicFocus.join(", ");
-}
-
-function briefCity(brief?: ParsedCampaignBrief | null, fallback?: string | null): string {
-  if (fallback?.trim()) return fallback.trim();
-  const geo = brief?.geographicFocus?.[0];
-  return geo?.trim() || "—";
-}
-
 async function fetchImageBuffer(url?: string | null): Promise<Buffer | null> {
   if (!url) return null;
   try {
@@ -205,7 +206,7 @@ function registerFonts(doc: PDFKit.PDFDocument): { regular: string; bold: string
 type Fonts = { regular: string; bold: string };
 
 function campaignDisplayName(input: MediaPlanPdfInput): string {
-  return `${input.advertiserName}_${input.campaignName}`.replace(/\s+/g, " ").trim();
+  return `${input.advertiserName} · ${input.campaignName}`.replace(/\s+/g, " ").trim();
 }
 
 function drawPurpleHeader(
@@ -321,30 +322,33 @@ function drawSummary(
   y = doc.y + 14;
 
   const avg = averageIndex(items.map((i) => i.skyarcIndex));
-  doc.font(fonts.regular).fontSize(14).fillColor(COLORS.ink);
-  if (avg != null) {
-    doc.text("Max Impactful Media plan with ", MARGIN_X, y, { continued: true });
-    doc.fillColor(COLORS.purple).font(fonts.bold).text(`${avg}%`, { continued: true });
-    doc.fillColor(COLORS.ink).font(fonts.regular).text(" effective reach");
-  } else {
-    doc.text("Max Impactful Media plan", MARGIN_X, y);
-  }
+  const corridors = new Set(
+    items.map((i) => i.road?.trim().toLowerCase()).filter(Boolean)
+  ).size;
+  doc
+    .font(fonts.regular)
+    .fontSize(13)
+    .fillColor(COLORS.ink)
+    .text(planHeadline({ sites: items.length, corridors, averageIndex: avg }), MARGIN_X, y, {
+      width: contentW,
+    });
   y = doc.y + 18;
 
-  const investment = items.reduce((sum, item) => {
+  const siteAmounts = items.map((item) => {
     const rates = resolveProposalRates({
       listRate: item.listRate ?? item.clientRate,
       planRate: item.planRate ?? item.budgetAllocated,
       fallback: item.clientRate ?? item.budgetAllocated,
     });
-    return sum + rates.planRate;
-  }, 0);
+    return rates.planRate;
+  });
+  const totals = proposalTotals(siteAmounts);
 
   const cardGap = 14;
   const cardW = (contentW - cardGap * 2) / 3;
   const cardH = 72;
   const cards: Array<{ label: string; value: string; money?: boolean }> = [
-    { label: "INVESTMENT", value: formatInrPdf(investment), money: true },
+    { label: "INVESTMENT (EXCL. GST)", value: formatInrPdf(totals.subtotal), money: true },
     { label: "SITES", value: String(items.length) },
     {
       label: "On AIR",
@@ -371,26 +375,20 @@ function drawSummary(
   y += cardH + 20;
 
   const durationDays =
-    input.brief?.durationDays ??
-    (input.startDate && input.endDate
-      ? Math.max(
-          1,
-          Math.round(
-            (input.endDate.getTime() - input.startDate.getTime()) / (1000 * 60 * 60 * 24)
-          ) + 1
-        )
-      : null);
+    input.startDate && input.endDate
+      ? campaignFlightDays(input.startDate, input.endDate)
+      : (input.brief?.durationDays ?? null);
 
   const details: Array<[string, string]> = [
     ["Campaign", input.campaignName],
-    ["City", briefCity(input.brief, input.city)],
+    ["City", cityLabel(input.siteCities ?? [], input.brief)],
     ["Budget", input.totalBudget != null ? formatInrPdf(input.totalBudget) : "—"],
     ["Objective", briefObjective(input.brief)],
     ["Locations / Corridors", briefGeography(input.brief)],
     ["Duration", durationDays != null ? `${durationDays} days` : "—"],
     [
       "Generated on",
-      `${formatProposalDateLong(input.generatedAt)} | ${stamp.split(" | ")[1] ?? ""}`.trim(),
+      stamp,
     ],
   ];
 
@@ -412,6 +410,15 @@ function drawSummary(
   }
   y = y + boxH + 22;
 
+  /** Starts a continuation page when the next block would not fit. */
+  const ensureSpace = (needed: number) => {
+    if (y + needed <= doc.page.height - 48) return;
+    doc.addPage({ size: PAGE_SIZE, margin: 0 });
+    drawPurpleHeader(doc, fonts, display, stamp);
+    y = 88;
+  };
+
+  ensureSpace(90);
   doc.font(fonts.bold).fontSize(12).fillColor(COLORS.ink).text("Site mix at a glance", MARGIN_X, y);
   y = doc.y + 10;
 
@@ -430,21 +437,22 @@ function drawSummary(
   y += 8;
 
   for (const [idx, item] of items.entries()) {
-    if (y > doc.page.height - 160) break;
+    ensureSpace(20);
     const rates = resolveProposalRates({
       listRate: item.listRate ?? item.clientRate,
       planRate: item.planRate ?? item.budgetAllocated,
       fallback: item.clientRate ?? item.budgetAllocated,
     });
-    const siteLabel = `${item.productCode} · ${item.locationName}${
-      item.road ? ` — ${item.road}` : ""
-    }`;
+    const oneLine = { height: 12, ellipsis: true };
     doc.font(fonts.regular).fontSize(9).fillColor(COLORS.ink);
     doc.text(String(item.rank ?? idx + 1), MARGIN_X, y, { width: 28 });
-    doc.text(siteLabel, MARGIN_X + 28, y, { width: 300, ellipsis: true });
+    doc.text(siteRowLabel(item.productCode, item.locationName, item.road), MARGIN_X + 28, y, {
+      width: 300,
+      ...oneLine,
+    });
     doc.text(formatInventoryType(item.inventoryType), MARGIN_X + 340, y, {
       width: 160,
-      ellipsis: true,
+      ...oneLine,
     });
     doc.text(formatInrPdf(rates.planRate), MARGIN_X + contentW - 110, y, {
       width: 110,
@@ -454,39 +462,36 @@ function drawSummary(
   }
 
   y += 6;
+  ensureSpace(80);
   doc
     .strokeColor(COLORS.line)
     .moveTo(MARGIN_X, y)
     .lineTo(MARGIN_X + contentW, y)
     .stroke();
   y += 10;
-  doc.font(fonts.bold).fontSize(11).fillColor(COLORS.ink).text("Total Payable Amount", MARGIN_X, y);
-  doc
-    .font(fonts.bold)
-    .fontSize(14)
-    .text(formatInrPdf(investment), MARGIN_X + contentW - 140, y, {
-      width: 140,
-      align: "right",
-    });
-  y = doc.y + 4;
-  doc
-    .font(fonts.regular)
-    .fontSize(8)
-    .fillColor(COLORS.muted)
-    .text("Invoice amount will include 18% of GST", MARGIN_X + contentW - 220, y, {
-      width: 220,
-      align: "right",
-    });
+  const totalRow = (label: string, amount: number, strong: boolean) => {
+    doc
+      .font(strong ? fonts.bold : fonts.regular)
+      .fontSize(strong ? 12 : 10)
+      .fillColor(strong ? COLORS.ink : COLORS.muted)
+      .text(label, MARGIN_X, y, { width: 300 })
+      .text(formatInrPdf(amount), MARGIN_X + contentW - 160, y, { width: 160, align: "right" });
+    y += strong ? 22 : 17;
+  };
+  totalRow("Subtotal", totals.subtotal, false);
+  totalRow(`GST (${totals.gstPercent}%)`, totals.gst, false);
+  totalRow("Total payable incl. GST", totals.total, true);
 
-  y = Math.max(y + 28, doc.page.height - 140);
+  ensureSpace(110);
+  y += 14;
   doc.font(fonts.bold).fontSize(11).fillColor(COLORS.ink).text("Notes", MARGIN_X, y);
   y = doc.y + 6;
   const notes =
     input.assumptions?.length
       ? input.assumptions
       : [
-          "All prices are customer-facing list rates in Indian Rupees (₹).",
-          "GST, printing, mounting and power are extra unless stated in the commercial agreement.",
+          "Prices are for the full flight, in Indian Rupees (₹).",
+          "Printing, mounting and power are extra unless stated in the commercial agreement.",
         ];
   doc.font(fonts.regular).fontSize(9).fillColor(COLORS.muted);
   for (const line of notes) {
@@ -546,6 +551,35 @@ function drawCheckmark(doc: PDFKit.PDFDocument, x: number, y: number, size = 12)
   doc.restore();
 }
 
+/** Vector stand-in for a missing photograph, always captioned as such. */
+function drawSiteIllustration(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  item: MediaPlanPdfLineItem,
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number
+) {
+  const scene = buildSiteScene(item.locationId ?? item.productCode, item.inventoryType);
+  const captionH = 18;
+  const scale = Math.min(boxW / scene.width, (boxH - captionH) / scene.height);
+  const left = x + (boxW - scene.width * scale) / 2;
+  doc.save();
+  doc.translate(left, y).scale(scale);
+  doc.rect(0, 0, scene.width, scene.height).clip();
+  for (const shape of scene.shapes) {
+    if (shape.kind === "rect") doc.rect(shape.x, shape.y, shape.w, shape.h).fill(shape.fill);
+    else doc.circle(shape.x, shape.y, shape.r).fill(shape.fill);
+  }
+  doc.restore();
+  doc
+    .font(fonts.regular)
+    .fontSize(9)
+    .fillColor(COLORS.muted)
+    .text(SITE_ILLUSTRATION_LABEL, x, y + boxH - 13, { width: boxW, align: "center" });
+}
+
 function drawSitePage(
   doc: PDFKit.PDFDocument,
   fonts: Fonts,
@@ -578,14 +612,7 @@ function drawSitePage(
         /* leave grey card */
       }
     } else if (i === 0) {
-      doc
-        .font(fonts.regular)
-        .fontSize(10)
-        .fillColor(COLORS.muted)
-        .text("Site photograph unavailable", x, y + photoH / 2 - 6, {
-          width: photoW,
-          align: "center",
-        });
+      drawSiteIllustration(doc, fonts, item, x, y, photoW, photoH);
     }
   }
 
@@ -837,7 +864,8 @@ export async function buildMediaPlanPdf(input: MediaPlanPdfInput): Promise<Buffe
     doc.on("error", reject);
 
     const fonts = registerFonts(doc);
-    const stamp = formatProposalTimestamp(input.generatedAt);
+    const time = formatProposalTimestamp(input.generatedAt).split(" | ")[1] ?? "";
+    const stamp = `${formatProposalDateLong(input.generatedAt)}, ${time}`;
 
     drawCover(doc, fonts, input, stamp);
 

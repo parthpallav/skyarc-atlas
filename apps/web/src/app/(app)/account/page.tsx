@@ -98,7 +98,7 @@ export default function AccountPage() {
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-lg border border-violet-200 px-3 py-2.5 text-slate-900"
             />
-            <span className="text-[11px] text-muted block mt-1">
+            <span className="text-xs text-muted block mt-1">
               You can update your login email at any time.
             </span>
           </label>

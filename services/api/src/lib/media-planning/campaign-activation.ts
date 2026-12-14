@@ -353,10 +353,10 @@ export async function getCampaignCommitmentSummary(
     /** Vendor approval is not customer acceptance / e-signature. */
     customerAcceptance: {
       present: false,
-      note: "Customer electronic acceptance is not wired; use QuoteRevision acceptance when issued, or document manual acceptance outside this ledger.",
+      note: "Customer sign-off is recorded outside Atlas.",
     },
     activation: readiness,
     disclaimer:
-      "This summary shows inventory commitments and vendor approval state. It is not a customer signed agreement unless QuoteRevision acceptance exists.",
+      "This summary shows site holds and media-owner approvals. It is not a signed customer agreement.",
   };
 }

@@ -75,7 +75,7 @@ export function MixDonut({
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <p className="text-2xl font-bold text-slate-900 leading-none">{total}</p>
-          <p className="text-[10px] uppercase tracking-wider text-muted font-semibold mt-0.5">
+          <p className="text-xs text-muted font-semibold mt-0.5">
             sites
           </p>
         </div>
@@ -187,7 +187,7 @@ export function CampaignBudgetBars({
                   </p>
                 </div>
                 <span
-                  className={`text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full border shrink-0 ${phaseStyle[row.phase]}`}
+                  className={`text-xs font-bold px-2 py-0.5 rounded-full border shrink-0 ${phaseStyle[row.phase]}`}
                 >
                   {phaseLabel[row.phase]}
                 </span>
@@ -253,7 +253,7 @@ export function SurveyPipeline({
         {parts.map((part) => (
           <span
             key={part.label}
-            className={`inline-flex items-center gap-1.5 text-[11px] ${
+            className={`inline-flex items-center gap-1.5 text-xs ${
               tone === "dark" ? "text-zinc-400" : "text-slate-600"
             }`}
           >

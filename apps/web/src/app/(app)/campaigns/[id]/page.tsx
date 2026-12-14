@@ -19,6 +19,7 @@ import { formatInr } from "@/lib/format";
 import { formatDateIn, durationDaysBetweenIso } from "@/lib/dates";
 import { CampaignSummary } from "@/components/campaign-summary";
 import { CampaignReservationPanel } from "@/components/campaign-reservation-panel";
+import { CampaignBrandAccess } from "@/components/campaign-brand-access";
 import { CampaignCommitmentPanel } from "@/components/campaign-commitment-panel";
 import { showJourneyGaps } from "@/lib/feature-flags";
 import { showAdtechBooking } from "@/lib/feature-flags";
@@ -33,6 +34,7 @@ interface MediaPlanRow {
   name: string;
   status: string;
   totalBudget: string | number;
+  allocatedTotal?: number | null;
   createdAt: string;
   isPrimary?: boolean;
   isRequestDraft?: boolean;
@@ -63,6 +65,7 @@ interface CampaignDetail {
   startDate?: string | null;
   endDate?: string | null;
   createdByUserId?: string | null;
+  clientOrganizationId?: string | null;
   canEdit?: boolean;
   planningLocked?: boolean;
   isSiteRequest?: boolean;
@@ -303,7 +306,7 @@ export default function CampaignDetailPage() {
               <h3 className="truncate text-sm font-semibold text-slate-900">{plan.name}</h3>
               <span
                 className={cn(
-                  "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                  "rounded-full border px-2 py-0.5 text-xs font-semibold",
                   pill.className
                 )}
               >
@@ -311,7 +314,9 @@ export default function CampaignDetailPage() {
               </span>
             </div>
             <p className="mt-0.5 text-xs text-muted">
-              {plan._count?.items ?? 0} sites · {formatInr(Number(plan.totalBudget) || 0)}
+              {plan._count?.items ?? 0} sites
+              {plan.allocatedTotal != null ? ` · ${formatInr(plan.allocatedTotal)} planned` : ""}
+              {plan.totalBudget != null ? ` · budget ${formatInr(Number(plan.totalBudget))}` : ""}
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-primary">
@@ -328,10 +333,10 @@ export default function CampaignDetailPage() {
 
   return (
     <div className={workspaceDocPageRoot}>
-      <header className="border-b border-primary/15 bg-white px-4 py-4 sm:px-6">
+      <header className="night-board px-4 py-5 sm:px-6">
         <Link
           href="/campaigns"
-          className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-slate-900"
+          className="inline-flex items-center gap-1 text-sm font-medium text-white/70 hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {isSiteRequest ? "Requests" : "Campaigns"}
@@ -339,15 +344,15 @@ export default function CampaignDetailPage() {
 
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            <h1 className="text-2xl font-extrabold leading-tight text-white sm:text-3xl">
               {campaign.name}
             </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-slate-600">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-white/80">
+              <span className="inline-flex items-center gap-1.5 font-medium text-white">
                 <Building2 className="h-4 w-4 text-primary" />
                 {campaign.advertiser?.name ?? "—"}
               </span>
-              <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-slate-800">
+              <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-white">
                 <IndianRupee className="h-4 w-4 text-emerald-600" />
                 {budget ? formatInr(budget) : "—"}
               </span>
@@ -358,7 +363,7 @@ export default function CampaignDetailPage() {
                   : "Dates not set"}
                 {days ? ` · ${days}d` : ""}
               </span>
-              <span className="text-muted">
+              <span className="text-white/70">
                 {plans.length} plan{plans.length === 1 ? "" : "s"}
               </span>
             </div>
@@ -375,7 +380,7 @@ export default function CampaignDetailPage() {
               </Link>
               <button
                 type="button"
-                className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
                 disabled={deleteMutation.isPending}
                 onClick={() => setDeleteOpen(true)}
                 title="Delete campaign"
@@ -456,10 +461,6 @@ export default function CampaignDetailPage() {
             <div className="flex flex-wrap items-start gap-4">
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-bold text-slate-900">Generate plan</h2>
-                <p className="mt-1 text-sm text-muted">
-                  Build a media plan from available inventory for this budget and flight, then
-                  export PDF or Excel.
-                </p>
                 <ul className="mt-3 space-y-1 text-sm text-slate-700">
                   <li>
                     {budget > 0 ? "✓" : "○"} Budget {budget > 0 ? formatInr(budget) : "not set"}
@@ -510,11 +511,6 @@ export default function CampaignDetailPage() {
               <h2 className="text-base font-bold text-slate-900">
                 {isSiteRequest ? "Request plans" : "Media plans"}
               </h2>
-              <p className="mt-0.5 text-sm text-muted">
-                {adtechBooking
-                  ? "Open a plan to curate sites. Set as current plan soft-holds inventory for vendor approval — it does not mark the campaign live."
-                  : "Open a plan to curate sites. Set as current plan chooses the pack — Mark live is a separate step when you are ready to launch."}
-              </p>
             </div>
             <div>
               {plans.length === 0 ? (
@@ -524,7 +520,7 @@ export default function CampaignDetailPage() {
               ) : showPlanHierarchy && otherPlans.length > 0 ? (
                 <div className="divide-y divide-violet-50">
                   <div>
-                    <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-emerald-800">
+                    <p className="px-4 pt-3 pb-1 text-xs font-bold text-emerald-800">
                       Current plan
                     </p>
                     <ul>
@@ -563,7 +559,7 @@ export default function CampaignDetailPage() {
 
           <aside className="rounded-xl border border-primary/15 bg-primary/[0.03]">
             <div className="border-b border-primary/10 px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+              <p className="text-xs font-semibold text-primary">
                 Campaign brief
               </p>
             </div>
@@ -572,6 +568,13 @@ export default function CampaignDetailPage() {
             </div>
           </aside>
         </div>
+
+        {!isSiteRequest && isInternal ? (
+          <CampaignBrandAccess
+            campaignId={campaign.id}
+            clientOrganizationId={campaign.clientOrganizationId ?? null}
+          />
+        ) : null}
 
         {!isSiteRequest ? (
           <CampaignCommitmentPanel

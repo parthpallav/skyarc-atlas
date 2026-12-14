@@ -1,5 +1,7 @@
 "use client";
 
+import { Fact } from "@/components/fact";
+import { metricIcon } from "@/components/site-icons";
 import { factorBandLabel, factorPitchCaption, scoreBand } from "@skyarc/shared";
 
 export interface SiteMetricView {
@@ -70,11 +72,11 @@ export function PlanSummaryCards({ summary }: { summary: PlanSummaryView }) {
               key={card.label}
               className="rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-3 text-center"
             >
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {card.label}
               </p>
               <p className={`mt-1 text-2xl font-bold ${bandTextClass(band)}`}>{card.value}</p>
-              <p className="text-[10px] text-muted">/ 100</p>
+              <p className="text-xs text-muted">/ 100</p>
             </div>
           );
         })}
@@ -90,34 +92,23 @@ export function PlanSummaryCards({ summary }: { summary: PlanSummaryView }) {
 
 export function SiteMetricsBars({ metrics }: { metrics: SiteMetricView[] }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
       {metrics.map((metric) => (
-        <div
-          key={metric.factor}
-          className="rounded-xl border border-violet-100/80 bg-violet-50/30 px-3 py-2.5"
-        >
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-800">{metric.label}</span>
-            <div className="flex items-center gap-1.5">
-              <span
-                className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${bandChipClass(metric.band)}`}
-              >
-                {factorBandLabel(metric.band)}
-              </span>
-              <span className={`text-xs font-bold tabular-nums ${bandTextClass(metric.band)}`}>
-                {metric.score}
-              </span>
-            </div>
+        <div key={metric.factor}>
+          <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+            <Fact icon={metricIcon(metric.label)} label={metric.label} className="text-slate-700">
+              {metric.label}
+            </Fact>
+            <span className={`font-bold tabular-nums ${bandTextClass(metric.band)}`}>
+              {metric.score}
+            </span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white">
+          <div className="h-1.5 overflow-hidden rounded-full bg-violet-50">
             <div
-              className={`h-full rounded-full ${bandClass(metric.band)}`}
+              className={`bar-fill h-full rounded-full ${bandClass(metric.band)}`}
               style={{ width: `${metric.score}%` }}
             />
           </div>
-          <p className="mt-1.5 text-[11px] leading-snug text-slate-600">
-            {factorPitchCaption(metric)}
-          </p>
         </div>
       ))}
     </div>

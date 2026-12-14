@@ -2,7 +2,6 @@ import type { PrismaClient } from "@prisma/client";
 import {
   inventoryTypeBucket,
   INVENTORY_HOLD_TTL_MINUTES,
-  isSkyarcCatalogSite,
   isPremiumPlanningSite,
   DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
   slotOccupancy,
@@ -22,10 +21,10 @@ import {
 import { buildSiteInsights, resolveFactorScores } from "./insights.js";
 import { invalidateLocationCaches } from "../cache/location-cache.js";
 import {
-  customerRateForInventory,
-  flightCostFromStoredRate,
-  ratePeriodForInventory,
+  flightPriceForInventory,
+  type Flight,
 } from "./rates.js";
+import { holdMinutesForPlan } from "./hold-policy.js";
 import {
   cancelBookingItemsForInventories,
   syncBookingWithWindows,
@@ -44,6 +43,8 @@ export type HoldInventoryOptions = {
   syncBooking?: boolean;
   /** Per-inventory slots/faces consumed (digital slots or dual-sided package = 2). Default 1. */
   slotsByInventory?: Record<string, number>;
+  /** How long a "hold" lasts. Defaults to the short inventory hold. */
+  ttlMinutes?: number;
 };
 
 export interface InventoryRow {
@@ -61,6 +62,8 @@ export interface InventoryRow {
       state?: string | null;
       skyarcCommercialJson?: unknown;
       skyarcSiteCode?: string | null;
+      /** Owner of the site; INTERNAL means Skyarc's own inventory. */
+      organization?: { type: string } | null;
       attributes: Array<{ key: string; valueJson: unknown }>;
       scores: Array<{
         overallScore: number;
@@ -108,18 +111,10 @@ export function buildOptimizerCandidates(
   return inventories
     .filter((inv) => inv.screen.location.scores[0])
     .map((inv) => {
-      const site = inventoryToGoalFitSite(inv);
+      const flight = { startDate: flightStart, endDate: flightEnd };
+      const site = inventoryToGoalFitSite(inv, flight);
       const location = inv.screen.location;
-      const listRate = customerRateForInventory(inv);
-      const rateAmount =
-        flightStart && flightEnd
-          ? flightCostFromStoredRate({
-              rateAmount: listRate,
-              ratePeriod: ratePeriodForInventory(inv),
-              startDate: flightStart,
-              endDate: flightEnd,
-            })
-          : listRate;
+      const rateAmount = flightPriceForInventory(inv, flight);
       return {
         inventoryId: inv.id,
         locationId: inv.screen.locationId,
@@ -128,7 +123,7 @@ export function buildOptimizerCandidates(
         road: location.road,
         inventoryType: inv.inventoryType ?? null,
         goalFit: site && goal ? scoreGoalFit(site, goal).score : undefined,
-        skyarcCatalog: isSkyarcCatalogSite(location.skyarcSiteCode),
+        skyarcOwned: location.organization?.type === "INTERNAL",
         premiumSite: isPremiumPlanningSite({
           inventoryType: inv.inventoryType,
           skyarcCommercialJson: location.skyarcCommercialJson,
@@ -145,6 +140,7 @@ const inventoryPlanningInclude = {
       location: {
         include: {
           attributes: true,
+          organization: { select: { type: true } },
           scores: { orderBy: { computedAt: "desc" as const }, take: 1 },
         },
       },
@@ -267,9 +263,12 @@ export async function getMediaPlanPlanningPreview(prisma: PrismaClient, campaign
 
   const cityBookableCounts = geoTokens.map((city) => {
     const token = city.trim().toLowerCase();
+    // A token may be a city or a corridor, so match the road and site name too.
     const bookable = eligible.filter((inv) => {
-      const c = (inv.screen.location.city ?? "").trim().toLowerCase();
-      return c === token || c.includes(token) || token.includes(c);
+      const { city: siteCity, road, name } = inv.screen.location;
+      const c = (siteCity ?? "").trim().toLowerCase();
+      if (c && (c.includes(token) || token.includes(c))) return true;
+      return `${name} ${road ?? ""}`.toLowerCase().includes(token);
     }).length;
     return { city, bookable };
   });
@@ -318,7 +317,10 @@ function attributesMap(location: InventoryRow["screen"]["location"]) {
   ) as Record<string, unknown>;
 }
 
-export function inventoryToGoalFitSite(inv: InventoryRow): GoalFitSite | null {
+export function inventoryToGoalFitSite(
+  inv: InventoryRow,
+  flight?: Flight
+): GoalFitSite | null {
   const location = inv.screen.location;
   const scoreRow = location.scores[0];
   if (!scoreRow) return null;
@@ -333,7 +335,7 @@ export function inventoryToGoalFitSite(inv: InventoryRow): GoalFitSite | null {
     district: location.district ?? null,
     state: location.state ?? null,
     overallScore: scoreRow.overallScore,
-    rateAmount: customerRateForInventory(inv),
+    rateAmount: flightPriceForInventory(inv, flight),
     inventoryType: inv.inventoryType ?? null,
     lighting: lightingFromInventory(inv) ?? specs.lighting,
     factors: resolveFactorScores(attributesMap(location), scoreRow.componentsJson, location.road),
@@ -359,10 +361,11 @@ export function toAlternativesJson(alternatives: GoalAlternative[]) {
 export function catalogSiteFromInventory(
   inv: InventoryRow,
   remainingBudget: number,
-  goal: ReturnType<typeof parseCampaignGoal>
+  goal: ReturnType<typeof parseCampaignGoal>,
+  flight?: Flight
 ) {
-  const site = inventoryToGoalFitSite(inv);
-  const rate = customerRateForInventory(inv);
+  const site = inventoryToGoalFitSite(inv, flight);
+  const rate = flightPriceForInventory(inv, flight);
   if (!site || rate <= 0) return null;
   const specs = parseInventorySpecs(inv.staticSpecsJson);
   const fit = scoreGoalFit(site, goal);
@@ -388,9 +391,10 @@ export function suggestedAddsForRemaining(
   leftovers: InventoryRow[],
   remainingBudget: number,
   goal: ReturnType<typeof parseCampaignGoal>,
+  flight?: Flight,
   limit = 12
 ) {
-  return availableSitesForPlan(leftovers, remainingBudget, goal, 40)
+  return availableSitesForPlan(leftovers, remainingBudget, goal, flight, 40)
     .filter((row) => row.fitsRemaining)
     .slice(0, limit);
 }
@@ -399,10 +403,11 @@ export function availableSitesForPlan(
   leftovers: InventoryRow[],
   remainingBudget: number,
   goal: ReturnType<typeof parseCampaignGoal>,
+  flight?: Flight,
   limit = 30
 ) {
   return leftovers
-    .map((inv) => catalogSiteFromInventory(inv, remainingBudget, goal))
+    .map((inv) => catalogSiteFromInventory(inv, remainingBudget, goal, flight))
     .filter((row): row is NonNullable<typeof row> => Boolean(row))
     .sort((a, b) => {
       if (a.fitsRemaining !== b.fitsRemaining) return a.fitsRemaining ? -1 : 1;
@@ -473,7 +478,7 @@ export async function runMediaPlanOptimization(
     totalBudget: constraints.totalBudget,
     maxLocations,
     minLocations: Math.min(3, maxLocations),
-    minSkyarcBudgetMixPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
+    skyarcBudgetTargetPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
   });
 
   if (optimized.items.length === 0) {
@@ -489,11 +494,11 @@ export async function runMediaPlanOptimization(
   const selectedSites = optimized.items
     .map((item) => inventoryById.get(item.inventoryId))
     .filter((inv): inv is NonNullable<typeof inv> => Boolean(inv))
-    .map(inventoryToGoalFitSite)
+    .map((inv) => inventoryToGoalFitSite(inv, flight))
     .filter((site): site is GoalFitSite => Boolean(site));
   const leftoverSites = inventories
     .filter((inv) => !selectedIds.has(inv.id))
-    .map(inventoryToGoalFitSite)
+    .map((inv) => inventoryToGoalFitSite(inv, flight))
     .filter((site): site is GoalFitSite => Boolean(site));
   const goalAlts = assignGoalAlternatives(selectedSites, leftoverSites, goal);
 
@@ -627,7 +632,7 @@ export async function holdInventoryForCampaign(
   const uniqueIds = [...new Set(inventoryIds)];
   const expiresAt =
     mode === "hold"
-      ? new Date(Date.now() + INVENTORY_HOLD_TTL_MINUTES * 60_000)
+      ? new Date(Date.now() + (options.ttlMinutes ?? INVENTORY_HOLD_TTL_MINUTES) * 60_000)
       : null;
   const flightStart = campaign.startDate;
   const flightEnd = campaign.endDate;
@@ -849,6 +854,7 @@ export async function buildMediaPlanFromSelection(
     },
   });
   const goal = parseCampaignGoal(campaign?.brief?.structuredRequirementsJson);
+  const flight = { startDate: campaign?.startDate, endDate: campaign?.endDate };
   const eligible = await loadEligibleInventory(
     prisma,
     {
@@ -890,7 +896,7 @@ export async function buildMediaPlanFromSelection(
     // Include every selected site at list rate — no budget packing for requests.
     items = selected.map((inv, index) => ({
       inventoryId: inv.id,
-      budgetAllocated: Math.max(0, customerRateForInventory(inv)),
+      budgetAllocated: Math.max(0, flightPriceForInventory(inv, flight)),
       rank: index + 1,
       alternatives: [],
     }));
@@ -910,7 +916,7 @@ export async function buildMediaPlanFromSelection(
       totalBudget: input.totalBudget,
       maxLocations: selected.length,
       minLocations: selected.length,
-      minSkyarcBudgetMixPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
+      skyarcBudgetTargetPercent: DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
     });
     if (fitted.items.length === 0) {
       return {
@@ -925,10 +931,10 @@ export async function buildMediaPlanFromSelection(
     const selectedSites = fitted.items
       .map((item) => eligible.find((inv) => inv.id === item.inventoryId))
       .filter((inv): inv is NonNullable<typeof inv> => Boolean(inv))
-      .map(inventoryToGoalFitSite)
+      .map((inv) => inventoryToGoalFitSite(inv, flight))
       .filter((site): site is GoalFitSite => Boolean(site));
     const leftoverSites = leftoverPool
-      .map(inventoryToGoalFitSite)
+      .map((inv) => inventoryToGoalFitSite(inv, flight))
       .filter((site): site is GoalFitSite => Boolean(site));
     const goalAlts = assignGoalAlternatives(selectedSites, leftoverSites, goal);
     items = fitted.items.map((item) => ({
@@ -989,6 +995,7 @@ export async function buildMediaPlanFromSelection(
       {
         mediaPlanId: plan.id,
         requireVendorApproval: isNetworkRequest,
+        ttlMinutes: holdMinutesForPlan(planStatus),
       }
     );
   }

@@ -4,24 +4,16 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Layers,
-  MapPin,
-  Megaphone,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin, Megaphone, Pencil, Plus, Search, Trash2, X, Target } from "lucide-react";
+import { BudgetFigure } from "@/components/budget-figure";
+import { SiteStrip, type PreviewSite } from "@/components/site-strip";
+import { Fact } from "@/components/fact";
 import { createWebApiClient } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
 import { CampaignCardSkeleton } from "@/components/ui/skeleton";
 import { usePermissions } from "@/hooks/use-permissions";
 import { formatDateIn, durationDaysBetweenIso } from "@/lib/dates";
-import { formatInr, formatInrCompact } from "@/lib/format";
+import { formatInr } from "@/lib/format";
 import { ConfirmModal } from "@/components/confirm-modal";
 
 type ListFilter = "ALL" | "LIVE" | "DRAFT";
@@ -55,6 +47,8 @@ interface CampaignRow {
     name: string;
     totalBudget: number | null;
     siteCount: number;
+    allocatedTotal?: number | null;
+    previewSites?: PreviewSite[];
   } | null;
   _count?: { mediaPlans: number };
 }
@@ -82,7 +76,7 @@ function campaignLifecycle(row: CampaignRow): {
   if (row.lifecycleStatus === "PENDING_APPROVAL") {
     return {
       key: "planned",
-      label: "Pending approvals",
+      label: "Awaiting confirmation",
       className: "bg-amber-50 text-amber-900 border-amber-200",
     };
   }
@@ -206,7 +200,6 @@ export default function CampaignsPage() {
     <div className="space-y-4 pb-16 sm:pb-8">
       <PageHeader
         title="Campaigns"
-        description="Briefs, flight dates, and media plans — site requests live under Requests"
         action={
           <div className="flex flex-wrap items-center gap-1.5">
             <Link href="/requests" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
@@ -237,7 +230,7 @@ export default function CampaignsPage() {
             { label: "Drafts", value: stats.drafts },
           ].map((kpi) => (
             <div key={kpi.label} className="card-surface px-3 py-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <p className="text-xs font-semibold text-muted">
                 {kpi.label}
               </p>
               <p className="mt-0.5 text-xl font-bold tabular-nums text-slate-900">{kpi.value}</p>
@@ -290,7 +283,7 @@ export default function CampaignsPage() {
                 {f.label}
                 {typeof f.count === "number" ? (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded-md px-1.5 py-0.5 text-xs tabular-nums ${
                       on ? "bg-primary text-white" : "bg-slate-100 text-slate-600"
                     }`}
                   >
@@ -382,15 +375,20 @@ export default function CampaignsPage() {
                 key={campaign.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} className="flex flex-1 flex-col p-4 sm:p-5">
+                <Link href={href} className="flex flex-1 flex-col">
+                  <SiteStrip
+                    sites={campaign.latestPlan?.previewSites ?? []}
+                    total={campaign.latestPlan?.siteCount ?? 0}
+                  />
+                  <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${life.className}`}
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${life.className}`}
                       >
                         {life.label}
                       </span>
-                      <h2 className="mt-2 truncate text-base font-semibold text-slate-900 group-hover:text-primary">
+                      <h2 className="mt-2 truncate font-display text-2xl font-bold text-slate-900 group-hover:text-primary">
                         {campaign.name}
                       </h2>
                       <p className="mt-0.5 truncate text-xs text-muted">
@@ -403,51 +401,34 @@ export default function CampaignsPage() {
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-violet-300 transition-colors group-hover:text-primary" />
                   </div>
 
-                  {brief?.objective ? (
-                    <p className="mt-3 line-clamp-2 text-sm text-slate-600">{brief.objective}</p>
+
+                  {campaign.latestPlan?.allocatedTotal != null ? (
+                    <div className="mt-4">
+                      <BudgetFigure spent={campaign.latestPlan.allocatedTotal} budget={budget} />
+                    </div>
+                  ) : budget != null ? (
+                    <Fact icon={Target} label="Budget" className="mt-4 text-sm font-semibold">
+                      {formatInr(budget)} budget
+                    </Fact>
                   ) : null}
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <CalendarDays className="h-3 w-3" />
-                        Flight
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {flightLabel(campaign.startDate, campaign.endDate)}
-                      </p>
-                      {days ? (
-                        <p className="text-[11px] text-muted">{days} days</p>
-                      ) : null}
-                    </div>
-                    <div className="rounded-lg bg-violet-50/70 px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
-                        <Layers className="h-3 w-3" />
-                        Plan
-                      </p>
-                      <p className="mt-0.5 font-medium text-slate-800">
-                        {campaign._count?.mediaPlans ?? 0}{" "}
-                        {(campaign._count?.mediaPlans ?? 0) === 1 ? "plan" : "plans"}
-                      </p>
-                      {campaign.latestPlan ? (
-                        <p className="text-[11px] text-muted">
-                          {campaign.latestPlan.siteCount}{" "}
-                          {campaign.latestPlan.siteCount === 1 ? "site" : "sites"}
-                          {budget != null ? ` · ${formatInrCompact(budget)}` : ""}
-                        </p>
-                      ) : budget != null ? (
-                        <p className="text-[11px] text-muted">{formatInr(budget)}</p>
-                      ) : (
-                        <p className="text-[11px] text-muted">No plan yet</p>
-                      )}
-                    </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-800">
+                    <Fact icon={CalendarDays} label="Campaign dates">
+                      {flightLabel(campaign.startDate, campaign.endDate)}
+                    </Fact>
+                    {campaign.latestPlan ? (
+                      <Fact icon={MapPin} label="Sites in the latest plan">
+                        {campaign.latestPlan.siteCount}
+                      </Fact>
+                    ) : null}
                   </div>
 
                   {markets.length > 0 ? (
-                    <p className="mt-3 truncate text-[11px] text-slate-500">
+                    <p className="mt-3 truncate text-xs text-slate-500">
                       {markets.join(" · ")}
                     </p>
                   ) : null}
+                  </div>
                 </Link>
 
                 {canEdit ? (

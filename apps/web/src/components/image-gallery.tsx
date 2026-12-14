@@ -14,11 +14,12 @@ interface GalleryImage {
 }
 
 interface ImageGalleryProps {
+  illustrationSeed?: string;
   images: GalleryImage[];
   altPrefix: string;
 }
 
-export function ImageGallery({ images, altPrefix }: ImageGalleryProps) {
+export function ImageGallery({ images, altPrefix, illustrationSeed }: ImageGalleryProps) {
   const sorted = [...images].sort(
     (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)
   );
@@ -27,7 +28,13 @@ export function ImageGallery({ images, altPrefix }: ImageGalleryProps) {
 
   if (sorted.length === 0) {
     return (
-      <LocationImage src={null} alt={altPrefix} aspect="wide" className="w-full" />
+      <LocationImage
+        src={null}
+        alt={altPrefix}
+        aspect="wide"
+        className="w-full"
+        illustrationSeed={illustrationSeed}
+      />
     );
   }
 
@@ -69,7 +76,7 @@ export function ImageGallery({ images, altPrefix }: ImageGalleryProps) {
                 fit="contain"
               />
               {img.viewLabel && (
-                <span className="block text-[10px] font-semibold text-center py-1 bg-white text-slate-600 truncate px-1">
+                <span className="block text-xs font-semibold text-center py-1 bg-white text-slate-600 truncate px-1">
                   {img.viewLabel}
                 </span>
               )}

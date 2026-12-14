@@ -1,6 +1,14 @@
 import ExcelJS from "exceljs";
 import type { AtlasMediaPlan } from "./atlas-client.js";
 
+const GST_PERCENT = 18;
+
+/** "BUS_SHELTER" -> "Bus shelter", so clients never see database codes. */
+function readableFormat(code?: string | null): string {
+  const words = (code ?? "").toLowerCase().replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export async function buildMediaPlanWorkbook(plan: AtlasMediaPlan): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Skyarc Atlas Pulse";
@@ -11,12 +19,23 @@ export async function buildMediaPlanWorkbook(plan: AtlasMediaPlan): Promise<Buff
     { header: "Field", key: "field", width: 28 },
     { header: "Value", key: "value", width: 48 },
   ];
-  const mix = plan.mix ?? {};
+  // Totals come from the site rows themselves, so the two sheets always agree.
+  const rates = plan.items.map((item) =>
+    Math.round(item.budgetAllocated > 0 ? item.budgetAllocated : (item.pricing?.clientRate ?? 0))
+  );
+  const subtotal = rates.reduce((sum, rate) => sum + rate, 0);
+  const gst = Math.round((subtotal * GST_PERCENT) / 100);
   summary.addRows([
     { field: "Plan name", value: plan.name },
     { field: "Total budget (INR)", value: plan.totalBudget ?? "" },
-    { field: "Allocated (INR)", value: mix.allocated ?? "" },
-    { field: "Sites", value: mix.sites ?? plan.items.length },
+    { field: "Sites", value: plan.items.length },
+    { field: "Subtotal (INR)", value: subtotal },
+    { field: `GST ${GST_PERCENT}% (INR)`, value: gst },
+    { field: "Total incl. GST (INR)", value: subtotal + gst },
+    {
+      field: "Unused budget (INR)",
+      value: plan.totalBudget != null ? Math.max(0, plan.totalBudget - subtotal) : "",
+    },
   ]);
 
   const sites = workbook.addWorksheet("Sites");
@@ -29,17 +48,14 @@ export async function buildMediaPlanWorkbook(plan: AtlasMediaPlan): Promise<Buff
     { header: "Rate (INR)", key: "rate", width: 16 },
   ];
 
-  for (const item of plan.items) {
-    const rate =
-      item.budgetAllocated > 0
-        ? item.budgetAllocated
-        : item.pricing?.clientRate ?? 0;
+  for (const [index, item] of plan.items.entries()) {
+    const rate = rates[index]!;
     sites.addRow({
       rank: item.rank ?? "",
       code: item.location?.skyarcSiteCode ?? "",
       name: item.location?.name ?? "",
       road: item.location?.road ?? "",
-      format: item.inventoryType ?? "",
+      format: readableFormat(item.inventoryType),
       rate,
     });
   }

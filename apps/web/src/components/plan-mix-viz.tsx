@@ -59,21 +59,21 @@ export function PlanMixViz({ items }: { items: MixItem[] }) {
             key={bucket}
             className="rounded-xl bg-white border border-violet-100 px-3 py-2.5"
           >
-            <p className="text-[10px] uppercase tracking-wider text-muted font-semibold">
+            <p className="text-xs text-muted font-semibold">
               {INVENTORY_BUCKET_LABELS[bucket]}
             </p>
             <p className="text-lg font-bold text-slate-900 leading-tight mt-0.5">{counts[bucket]}</p>
             {spend[bucket] > 0 ? (
-              <p className="text-[11px] text-slate-500">{formatInr(spend[bucket])}</p>
+              <p className="text-xs text-slate-500">{formatInr(spend[bucket])}</p>
             ) : (
-              <p className="text-[11px] text-slate-400">—</p>
+              <p className="text-xs text-slate-500">—</p>
             )}
           </div>
         ))}
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-[10px] uppercase tracking-wider text-primary font-semibold">
+        <p className="text-xs text-primary font-semibold">
           Budget mix
         </p>
         <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-violet-100" aria-hidden>
@@ -92,7 +92,7 @@ export function PlanMixViz({ items }: { items: MixItem[] }) {
       </div>
 
       <div className="space-y-1.5">
-        <p className="text-[10px] uppercase tracking-wider text-primary font-semibold">
+        <p className="text-xs text-primary font-semibold">
           Site allocations
         </p>
         <div className="flex h-2 w-full overflow-hidden rounded-full bg-violet-100" aria-hidden>
@@ -113,7 +113,7 @@ export function PlanMixViz({ items }: { items: MixItem[] }) {
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
           {activeBuckets.map((bucket) => (
-            <span key={bucket} className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+            <span key={bucket} className="inline-flex items-center gap-1.5 text-xs text-slate-600">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ background: BUCKET_COLORS[bucket] }}

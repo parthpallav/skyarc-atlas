@@ -27,13 +27,22 @@ export function ratePeriodForInventory(inv: RateInventoryRow): string {
   ).toLowerCase();
 }
 
-/** Inclusive campaign day count (same calendar convention as eligibleCampaignDays). */
-export function campaignFlightDays(startDate: Date, endDate: Date): number {
-  const start = Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate());
-  const end = Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate());
-  if (end < start) return 0;
-  return Math.floor((end - start) / 86_400_000) + 1;
+/** Flight dates are chosen in India; the web app stores them as UTC instants. */
+const IST_OFFSET_MS = 330 * 60_000;
+const DAY_MS = 86_400_000;
+export const GST_PERCENT = 18;
+
+function istDay(date: Date): number {
+  return Math.floor((date.getTime() + IST_OFFSET_MS) / DAY_MS);
 }
+
+/** Inclusive campaign day count on the India calendar. */
+export function campaignFlightDays(startDate: Date, endDate: Date): number {
+  const days = istDay(endDate) - istDay(startDate) + 1;
+  return days > 0 ? days : 0;
+}
+
+export type Flight = { startDate?: Date | null; endDate?: Date | null };
 
 /**
  * Convert a stored face rate into an estimated flight cost for packing.
@@ -58,4 +67,31 @@ export function flightCostFromStoredRate(input: {
   }
   // monthly (default) and unknown → pro-rate by 30-day commercial month
   return Math.round((amount * days) / 30);
+}
+
+/**
+ * The only way to price a site for a campaign. Generate, add, swap, requests,
+ * alternatives and exports all go through here so the numbers always agree.
+ */
+export function flightPriceForInventory(inv: RateInventoryRow, flight?: Flight): number {
+  const rate = customerRateForInventory(inv);
+  if (!flight?.startDate || !flight.endDate) return rate;
+  return flightCostFromStoredRate({
+    rateAmount: rate,
+    ratePeriod: ratePeriodForInventory(inv),
+    startDate: flight.startDate,
+    endDate: flight.endDate,
+  });
+}
+
+/** Subtotal, GST and total in whole rupees. */
+export function proposalTotals(amounts: number[], gstPercent = GST_PERCENT) {
+  const subtotal = amounts.reduce((sum, amount) => sum + Math.max(0, Math.round(amount)), 0);
+  const gst = Math.round((subtotal * gstPercent) / 100);
+  return { subtotal, gstPercent, gst, total: subtotal + gst };
+}
+
+/** What a plan actually spends: the sum of its stored site rates. */
+export function plannedSpend(items: ReadonlyArray<{ budgetAllocated: unknown }>): number {
+  return items.reduce((sum, item) => sum + Math.round(Number(item.budgetAllocated ?? 0)), 0);
 }

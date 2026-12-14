@@ -344,7 +344,7 @@ export default function AdminOrganizationDetailPage() {
                             <button
                               type="button"
                               onClick={() => copyToClipboard(resetLinkInfo.link, member.id)}
-                              className="inline-flex items-center gap-1 font-bold text-primary hover:underline text-[11px]"
+                              className="inline-flex items-center gap-1 font-bold text-primary hover:underline text-xs"
                             >
                               {isCopied ? (
                                 <>
@@ -363,10 +363,10 @@ export default function AdminOrganizationDetailPage() {
                             type="text"
                             readOnly
                             value={resetLinkInfo.link}
-                            className="w-full text-[11px] p-2 bg-white rounded border border-violet-200 font-mono text-slate-700 select-all"
+                            className="w-full text-xs p-2 bg-white rounded border border-violet-200 font-mono text-slate-700 select-all"
                             onClick={(e) => (e.target as HTMLInputElement).select()}
                           />
-                          <p className="text-[11px] text-muted">
+                          <p className="text-xs text-muted">
                             Copy and share this direct setup link with the vendor over email or WhatsApp to let them activate their account and manage their inventory.
                           </p>
                         </div>

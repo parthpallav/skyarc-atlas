@@ -128,7 +128,7 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
     <div className="rounded-2xl border border-violet-100 bg-white p-5 shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
+          <p className="text-xs font-semibold text-muted">
             Site-specific scoring
           </p>
           <p className="mt-1 text-sm font-semibold text-slate-900">
@@ -149,11 +149,11 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
       </div>
 
       <div className="mt-4 space-y-3 rounded-xl border border-amber-100 bg-amber-50/50 p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-900">
+        <p className="text-xs font-semibold text-amber-900">
           This site’s scenario
         </p>
         <div>
-          <p className="text-[10px] font-semibold uppercase text-muted">Quick templates</p>
+          <p className="text-xs font-semibold text-muted">Quick templates</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {SITE_SCENARIO_PRESETS.map((preset) => {
               const active = scenarioTitle === preset.label;
@@ -165,7 +165,7 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
                     setScenarioTitle(preset.label);
                     setScenarioSummary(preset.summary);
                   }}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                     active
                       ? "border-amber-700 bg-amber-800 text-white"
                       : "border-amber-200 bg-white text-amber-950 hover:border-amber-400"
@@ -232,15 +232,15 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
                   <p className="text-sm font-semibold text-slate-900">
                     {meta?.label ?? draft.factor}
                     {isHighlight ? (
-                      <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-violet-700">
+                      <span className="ml-2 text-xs font-semibold text-violet-700">
                         Customer
                       </span>
                     ) : null}
                   </p>
-                  <p className="text-[11px] text-muted">{meta?.description}</p>
+                  <p className="text-xs text-muted">{meta?.description}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-[10px] font-semibold uppercase text-muted">
+                  <label className="text-xs font-semibold text-muted">
                     Score
                     <input
                       type="number"
@@ -256,7 +256,7 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
                       className="mt-0.5 block w-20 rounded-md border border-violet-200 bg-white px-2 py-1.5 text-sm tabular-nums"
                     />
                   </label>
-                  <label className="text-[10px] font-semibold uppercase text-muted">
+                  <label className="text-xs font-semibold text-muted">
                     Conf.
                     <input
                       type="number"
@@ -280,13 +280,13 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
 
               <div className="mt-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[10px] font-semibold uppercase text-muted">
+                  <p className="text-xs font-semibold text-muted">
                     Predefined reasons
                   </p>
                   {suggested != null ? (
                     <button
                       type="button"
-                      className="text-[11px] font-semibold text-primary hover:underline"
+                      className="text-xs font-semibold text-primary hover:underline"
                       onClick={() => {
                         setDrafts((prev) =>
                           prev.map((row, i) =>
@@ -324,7 +324,7 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
                             })
                           );
                         }}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                           on
                             ? "border-violet-700 bg-violet-800 text-white"
                             : "border-violet-200 bg-white text-slate-700 hover:border-violet-400"
@@ -338,7 +338,7 @@ export function LocationScoreEditor({ locationId }: LocationScoreEditorProps) {
                 </div>
               </div>
 
-              <label className="mt-2 block text-[10px] font-semibold uppercase text-muted">
+              <label className="mt-2 block text-xs font-semibold text-muted">
                 Extra custom evidence (optional)
                 <textarea
                   rows={2}
