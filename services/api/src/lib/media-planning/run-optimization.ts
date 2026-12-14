@@ -23,8 +23,8 @@ import { buildSiteInsights, resolveFactorScores } from "./insights.js";
 import { invalidateLocationCaches } from "../cache/location-cache.js";
 import {
   customerRateForInventory,
-  flightCostFromStoredRate,
-  ratePeriodForInventory,
+  flightPriceForInventory,
+  type Flight,
 } from "./rates.js";
 import {
   cancelBookingItemsForInventories,
@@ -108,18 +108,10 @@ export function buildOptimizerCandidates(
   return inventories
     .filter((inv) => inv.screen.location.scores[0])
     .map((inv) => {
-      const site = inventoryToGoalFitSite(inv);
+      const flight = { startDate: flightStart, endDate: flightEnd };
+      const site = inventoryToGoalFitSite(inv, flight);
       const location = inv.screen.location;
-      const listRate = customerRateForInventory(inv);
-      const rateAmount =
-        flightStart && flightEnd
-          ? flightCostFromStoredRate({
-              rateAmount: listRate,
-              ratePeriod: ratePeriodForInventory(inv),
-              startDate: flightStart,
-              endDate: flightEnd,
-            })
-          : listRate;
+      const rateAmount = flightPriceForInventory(inv, flight);
       return {
         inventoryId: inv.id,
         locationId: inv.screen.locationId,
@@ -318,7 +310,10 @@ function attributesMap(location: InventoryRow["screen"]["location"]) {
   ) as Record<string, unknown>;
 }
 
-export function inventoryToGoalFitSite(inv: InventoryRow): GoalFitSite | null {
+export function inventoryToGoalFitSite(
+  inv: InventoryRow,
+  flight?: Flight
+): GoalFitSite | null {
   const location = inv.screen.location;
   const scoreRow = location.scores[0];
   if (!scoreRow) return null;
@@ -333,7 +328,7 @@ export function inventoryToGoalFitSite(inv: InventoryRow): GoalFitSite | null {
     district: location.district ?? null,
     state: location.state ?? null,
     overallScore: scoreRow.overallScore,
-    rateAmount: customerRateForInventory(inv),
+    rateAmount: flightPriceForInventory(inv, flight),
     inventoryType: inv.inventoryType ?? null,
     lighting: lightingFromInventory(inv) ?? specs.lighting,
     factors: resolveFactorScores(attributesMap(location), scoreRow.componentsJson, location.road),
@@ -489,11 +484,11 @@ export async function runMediaPlanOptimization(
   const selectedSites = optimized.items
     .map((item) => inventoryById.get(item.inventoryId))
     .filter((inv): inv is NonNullable<typeof inv> => Boolean(inv))
-    .map(inventoryToGoalFitSite)
+    .map((inv) => inventoryToGoalFitSite(inv, flight))
     .filter((site): site is GoalFitSite => Boolean(site));
   const leftoverSites = inventories
     .filter((inv) => !selectedIds.has(inv.id))
-    .map(inventoryToGoalFitSite)
+    .map((inv) => inventoryToGoalFitSite(inv, flight))
     .filter((site): site is GoalFitSite => Boolean(site));
   const goalAlts = assignGoalAlternatives(selectedSites, leftoverSites, goal);
 
@@ -849,6 +844,7 @@ export async function buildMediaPlanFromSelection(
     },
   });
   const goal = parseCampaignGoal(campaign?.brief?.structuredRequirementsJson);
+  const flight = { startDate: campaign?.startDate, endDate: campaign?.endDate };
   const eligible = await loadEligibleInventory(
     prisma,
     {
@@ -890,7 +886,7 @@ export async function buildMediaPlanFromSelection(
     // Include every selected site at list rate — no budget packing for requests.
     items = selected.map((inv, index) => ({
       inventoryId: inv.id,
-      budgetAllocated: Math.max(0, customerRateForInventory(inv)),
+      budgetAllocated: Math.max(0, flightPriceForInventory(inv, flight)),
       rank: index + 1,
       alternatives: [],
     }));
@@ -925,10 +921,10 @@ export async function buildMediaPlanFromSelection(
     const selectedSites = fitted.items
       .map((item) => eligible.find((inv) => inv.id === item.inventoryId))
       .filter((inv): inv is NonNullable<typeof inv> => Boolean(inv))
-      .map(inventoryToGoalFitSite)
+      .map((inv) => inventoryToGoalFitSite(inv, flight))
       .filter((site): site is GoalFitSite => Boolean(site));
     const leftoverSites = leftoverPool
-      .map(inventoryToGoalFitSite)
+      .map((inv) => inventoryToGoalFitSite(inv, flight))
       .filter((site): site is GoalFitSite => Boolean(site));
     const goalAlts = assignGoalAlternatives(selectedSites, leftoverSites, goal);
     items = fitted.items.map((item) => ({

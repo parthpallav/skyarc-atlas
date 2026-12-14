@@ -25,12 +25,12 @@ import {
   holdInventoryForCampaign,
   releaseInventoryForCampaign,
   inventoryToGoalFitSite,
-  customerRateForInventory,
   toAlternativesJson,
   suggestedAddsForRemaining,
   availableSitesForPlan,
   parseInventorySpecs,
 } from "../../lib/media-planning/run-optimization.js";
+import { flightPriceForInventory } from "../../lib/media-planning/rates.js";
 import { syncCampaignLifecycle } from "../../lib/media-planning/campaign-lifecycle.js";
 import {
   evaluateCampaignActivationReadiness,
@@ -82,6 +82,11 @@ import {
   campaignPlanningLockedForApi,
   journeyGapsEnabled,
 } from "../../lib/journey-gaps.js";
+
+/** Proposals do not tie up inventory; current plans and site requests do. */
+function planHoldsInventory(status: string): boolean {
+  return status === "APPROVED" || status === "DRAFT";
+}
 
 /** Block brief/dates/plan mix/current-plan changes after Mark live (or complete/cancel). */
 function assertCampaignPlanningEditable(campaign: {
@@ -1951,14 +1956,17 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
 
       const nextInventoryIds = nextInventories.map((inv) => inv!.id);
       const budgetCap = plan.totalBudget != null ? Number(plan.totalBudget) : 0;
-      const nextRates = nextInventories.map((inv) => customerRateForInventory(inv!));
+      const flight = {
+        startDate: plan.campaign.startDate,
+        endDate: plan.campaign.endDate,
+      };
 
       const selectedSites = nextInventories
-        .map((inv) => inventoryToGoalFitSite(inv!))
+        .map((inv) => inventoryToGoalFitSite(inv!, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const leftoverSites = eligible
         .filter((inv) => !nextInventoryIds.includes(inv.id))
-        .map(inventoryToGoalFitSite)
+        .map((inv) => inventoryToGoalFitSite(inv, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const goal = parseCampaignGoal(
         plan.campaign.brief?.structuredRequirementsJson,
@@ -1967,28 +1975,28 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       );
       const goalAlts = assignGoalAlternatives(selectedSites, leftoverSites, goal);
 
+      // Only the swapped line changes site and price. It also needs a fresh
+      // approval, because the new site may belong to a different owner.
       await prisma.$transaction(
         plan.items.map((item, index) =>
           prisma.mediaPlanItem.update({
             where: { id: item.id },
             data: {
-              inventoryId: nextInventoryIds[index]!,
-              budgetAllocated: nextRates[index] ?? Number(item.budgetAllocated),
               alternativesJson: toAlternativesJson(goalAlts.get(nextInventoryIds[index]!) ?? []),
+              ...(item.id === itemId
+                ? {
+                    inventoryId: replacement.id,
+                    budgetAllocated: flightPriceForInventory(replacement, flight),
+                    approvalStatus: "PENDING" as const,
+                  }
+                : {}),
             },
           })
         )
       );
 
-      if (plan.campaign.startDate && plan.campaign.endDate) {
-        await prisma.availabilityWindow.deleteMany({
-          where: {
-            inventoryId: currentItem.inventoryId,
-            status: "BOOKED",
-            startDate: plan.campaign.startDate,
-            endDate: plan.campaign.endDate,
-          },
-        });
+      if (planHoldsInventory(plan.status)) {
+        await releaseInventoryForCampaign(prisma, campaignId, [currentItem.inventoryId]);
         await holdInventoryForCampaign(prisma, campaignId, [body.inventoryId], "hold", {
           mediaPlanId: planId,
           actorUserId: request.user.id,
@@ -2047,7 +2055,11 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       }
 
       const budgetCap = plan.totalBudget != null ? Number(plan.totalBudget) : 0;
-      const rate = customerRateForInventory(addition);
+      const flight = {
+        startDate: plan.campaign.startDate,
+        endDate: plan.campaign.endDate,
+      };
+      const rate = flightPriceForInventory(addition, flight);
 
       const location = addition.screen.location;
       const scoreRow = location.scores[0];
@@ -2069,11 +2081,11 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       const usedIds = new Set([...plan.items.map((item) => item.inventoryId), addition.id]);
       const leftoverSites = eligible
         .filter((inv) => !usedIds.has(inv.id))
-        .map(inventoryToGoalFitSite)
+        .map((inv) => inventoryToGoalFitSite(inv, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const selectedSites = [...plan.items.map((item) => item.inventoryId), addition.id]
         .map((inventoryId) => eligible.find((inv) => inv.id === inventoryId) ?? addition)
-        .map(inventoryToGoalFitSite)
+        .map((inv) => inventoryToGoalFitSite(inv, flight))
         .filter((site): site is NonNullable<typeof site> => Boolean(site));
       const goal = parseCampaignGoal(
         plan.campaign.brief?.structuredRequirementsJson,
@@ -2093,11 +2105,13 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         },
       });
 
-      await holdInventoryForCampaign(prisma, campaignId, [addition.id], "hold", {
-        mediaPlanId: planId,
-        actorUserId: request.user.id,
-        tenantOrganizationId: request.user.organizationId ?? null,
-      });
+      if (planHoldsInventory(plan.status)) {
+        await holdInventoryForCampaign(prisma, campaignId, [addition.id], "hold", {
+          mediaPlanId: planId,
+          actorUserId: request.user.id,
+          tenantOrganizationId: request.user.organizationId ?? null,
+        });
+      }
 
       const refreshed = await prisma.mediaPlan.findFirst({
         where: { id: planId, campaignId },
