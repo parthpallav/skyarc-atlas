@@ -1,6 +1,7 @@
 import {
   DEFAULT_MIN_SKYARC_BUDGET_MIX_PERCENT,
   budgetMixPercent,
+  inventoryTypeBucket,
 } from "@skyarc/shared";
 
 export interface MediaPlanConstraints {
@@ -150,8 +151,6 @@ const MAX_SITE_SHARE = 0.45;
 const FAIR_SHARE_STRETCH = 1.8;
 /** Plans rarely go past this, so it bounds how thin the even split gets. */
 const TYPICAL_PLAN_SITES = 8;
-/** Hoarding, digital and kiosk. */
-const TARGET_FORMATS = 3;
 /** Beyond the minimum, a site must be close in quality to those already chosen. */
 const QUALITY_FLOOR = 0.8;
 /** Kept unspent for the planner's own additions once the plan is nearly complete. */
@@ -227,10 +226,12 @@ export function optimizeMediaPlan(
       pool,
       (candidate) => candidate.rateAmount <= constraints.totalBudget * MAX_SITE_SHARE
     );
-    // Get one of each main format in before doubling up on any of them.
-    if (usedBuckets.size < TARGET_FORMATS) {
-      pool = prefer(pool, (candidate) => !usedBuckets.has(bucketOf(candidate.inventoryType)));
-    }
+    // Get one of each format the plan summary reports before doubling up.
+    const covered = new Set(selected.map((row) => inventoryTypeBucket(row.inventoryType)));
+    pool = prefer(pool, (candidate) => {
+      const format = inventoryTypeBucket(candidate.inventoryType);
+      return format !== "other" && !covered.has(format);
+    });
     if (enoughModestSites) {
       pool = prefer(pool, (candidate) => candidate.rateAmount <= fairCap);
     }

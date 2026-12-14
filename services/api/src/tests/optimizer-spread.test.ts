@@ -81,6 +81,8 @@ describe("optimizeMediaPlan format mix", () => {
       ...boards,
       site("screen", 83, 140_000, "Ring Road", "DIGITAL_BILLBOARD"),
       site("totem", 80, 36_000, "Yagnik Road", "KIOSK"),
+      site("shelter-a", 86, 52_000, "Bedi Road", "BUS_SHELTER"),
+      site("shelter-b", 86, 52_000, "Gondal Road", "BUS_SHELTER"),
     ],
     { totalBudget: 500_000, maxLocations: 8 }
   );
