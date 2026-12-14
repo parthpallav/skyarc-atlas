@@ -1,5 +1,6 @@
 "use client";
 
+import { sitePhoto } from "@/lib/site-photo";
 import { SiteIllustration } from "@/components/site-illustration";
 
 import Link from "next/link";
@@ -403,11 +404,11 @@ export default function RequestDetailPage() {
             return (
               <li key={item.id} className="card-surface overflow-hidden">
                 <div className="flex gap-3 p-3 sm:p-4">
-                  {item.location?.coverImageUrl ? (
+                  {sitePhoto(item.location?.coverImageUrl) ? (
                     <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-24 sm:w-24">
                       <Image
-                        src={item.location.coverImageUrl}
-                        alt={item.location.name}
+                        src={sitePhoto(item.location?.coverImageUrl)!}
+                        alt={item.location?.name ?? "Site"}
                         fill
                         className="object-cover"
                         sizes="96px"

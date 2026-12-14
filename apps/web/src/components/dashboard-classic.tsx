@@ -1,5 +1,6 @@
 "use client";
 
+import { sitePhoto } from "@/lib/site-photo";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useMemo, useState, useEffect } from "react";
@@ -482,7 +483,7 @@ export function DashboardClassic() {
                 }`}
               >
                 <LocationImage
-                  src={location.coverImageUrl}
+                  src={sitePhoto(location.coverImageUrl)}
                   illustrationSeed={location.id}
                   alt={location.name}
                   aspect="wide"

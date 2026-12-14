@@ -95,6 +95,9 @@ import {
   journeyGapsEnabled,
 } from "../../lib/journey-gaps.js";
 
+/** Set SHOW_SITE_PHOTOS=true to print stored photos again. */
+const showSitePhotos = process.env.SHOW_SITE_PHOTOS === "true";
+
 /** Proposals do not tie up inventory; current plans and site requests do. */
 function planHoldsInventory(status: string): boolean {
   return status === "APPROVED" || status === "DRAFT";
@@ -1568,13 +1571,16 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
             listRate,
             planRate,
             budgetAllocated: item.budgetAllocated,
-            photoUrls:
-              (locId ? pdfPhotos.get(locId) : null) ??
-              (item.location?.coverImageUrl ? [item.location.coverImageUrl] : null),
-            coverImageUrl:
-              (locId ? pdfPhotos.get(locId)?.[0] : null) ??
-              item.location?.coverImageUrl ??
-              null,
+            // Stored photos are hidden for now; the PDF draws the illustration.
+            photoUrls: showSitePhotos
+              ? ((locId ? pdfPhotos.get(locId) : null) ??
+                (item.location?.coverImageUrl ? [item.location.coverImageUrl] : null))
+              : null,
+            coverImageUrl: showSitePhotos
+              ? ((locId ? pdfPhotos.get(locId)?.[0] : null) ??
+                item.location?.coverImageUrl ??
+                null)
+              : null,
             skyarcIndex: skyarcIndex?.overallScore ?? item.insights?.overallScore ?? null,
             factorScores: (item as { factorScores?: Record<string, number> }).factorScores ?? null,
             whyThisSite,
