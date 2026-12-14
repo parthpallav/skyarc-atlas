@@ -30,6 +30,7 @@ import {
   availableSitesForPlan,
   parseInventorySpecs,
 } from "../../lib/media-planning/run-optimization.js";
+import { holdMinutesForPlan } from "../../lib/media-planning/hold-policy.js";
 import {
   canViewCampaign,
   clientCampaignWhere,
@@ -1803,6 +1804,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                 actorUserId: request.user.id,
                 tenantOrganizationId: request.user.organizationId ?? null,
                 requireVendorApproval: true,
+                ttlMinutes: holdMinutesForPlan("APPROVED"),
               }
             );
           } else {
@@ -1904,14 +1906,29 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         // Drop rejected items from the plan so inventory is free
         await prisma.mediaPlanItem.deleteMany({ where: { id: { in: targetIds } } });
       } else {
+        const { skipped } = await holdInventoryForCampaign(
+          prisma,
+          campaignId,
+          inventoryIds,
+          "book",
+          {
+            mediaPlanId: planId,
+            actorUserId: request.user.id,
+            tenantOrganizationId: request.user.organizationId ?? null,
+          }
+        );
+        const taken = new Set(skipped);
+        const bookedIds = plan.items
+          .filter((item) => targetIds.includes(item.id) && !taken.has(item.inventoryId))
+          .map((item) => item.id);
+        if (bookedIds.length === 0) {
+          throw validationError(
+            "These sites are no longer free for the campaign dates, so they could not be confirmed."
+          );
+        }
         await prisma.mediaPlanItem.updateMany({
-          where: { id: { in: targetIds } },
+          where: { id: { in: bookedIds } },
           data: { approvalStatus: "APPROVED" },
-        });
-        await holdInventoryForCampaign(prisma, campaignId, inventoryIds, "book", {
-          mediaPlanId: planId,
-          actorUserId: request.user.id,
-          tenantOrganizationId: request.user.organizationId ?? null,
         });
       }
 
@@ -2043,6 +2060,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       if (planHoldsInventory(plan.status)) {
         await releaseInventoryForCampaign(prisma, campaignId, [currentItem.inventoryId]);
         await holdInventoryForCampaign(prisma, campaignId, [body.inventoryId], "hold", {
+          ttlMinutes: holdMinutesForPlan(plan.status),
           mediaPlanId: planId,
           actorUserId: request.user.id,
           tenantOrganizationId: request.user.organizationId ?? null,
@@ -2152,6 +2170,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
 
       if (planHoldsInventory(plan.status)) {
         await holdInventoryForCampaign(prisma, campaignId, [addition.id], "hold", {
+          ttlMinutes: holdMinutesForPlan(plan.status),
           mediaPlanId: planId,
           actorUserId: request.user.id,
           tenantOrganizationId: request.user.organizationId ?? null,

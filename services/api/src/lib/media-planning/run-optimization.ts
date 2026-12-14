@@ -26,6 +26,7 @@ import {
   flightPriceForInventory,
   type Flight,
 } from "./rates.js";
+import { holdMinutesForPlan } from "./hold-policy.js";
 import {
   cancelBookingItemsForInventories,
   syncBookingWithWindows,
@@ -44,6 +45,8 @@ export type HoldInventoryOptions = {
   syncBooking?: boolean;
   /** Per-inventory slots/faces consumed (digital slots or dual-sided package = 2). Default 1. */
   slotsByInventory?: Record<string, number>;
+  /** How long a "hold" lasts. Defaults to the short inventory hold. */
+  ttlMinutes?: number;
 };
 
 export interface InventoryRow {
@@ -622,7 +625,7 @@ export async function holdInventoryForCampaign(
   const uniqueIds = [...new Set(inventoryIds)];
   const expiresAt =
     mode === "hold"
-      ? new Date(Date.now() + INVENTORY_HOLD_TTL_MINUTES * 60_000)
+      ? new Date(Date.now() + (options.ttlMinutes ?? INVENTORY_HOLD_TTL_MINUTES) * 60_000)
       : null;
   const flightStart = campaign.startDate;
   const flightEnd = campaign.endDate;
@@ -985,6 +988,7 @@ export async function buildMediaPlanFromSelection(
       {
         mediaPlanId: plan.id,
         requireVendorApproval: isNetworkRequest,
+        ttlMinutes: holdMinutesForPlan(planStatus),
       }
     );
   }

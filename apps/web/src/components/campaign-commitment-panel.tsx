@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createWebApiClient } from "@/lib/api";
-import { formatDateIn } from "@/lib/dates";
+import { formatDeadline } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 type CommitmentSummary = {
@@ -143,7 +143,7 @@ export function CampaignCommitmentPanel({
                 <p className="mt-1 text-xs text-muted">
                   {c.items.length} item(s)
                   {c.holdExpiresAt
-                    ? ` · Hold expires ${formatDateIn(c.holdExpiresAt)}`
+                    ? ` · Held until ${formatDeadline(c.holdExpiresAt)}`
                     : c.status === "CONFIRMED"
                       ? " · Confirmed commitment"
                       : ""}
