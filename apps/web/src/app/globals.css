@@ -9,6 +9,9 @@
   --skyarc-purple-light: #c084fc;
   --skyarc-purple-muted: #e9d5ff;
   --skyarc-black: #000000;
+  /* Dusk sky behind the boards, and the sodium lamp that lights the chosen one. */
+  --skyarc-night: #17102b;
+  --skyarc-lamp: #ffb020;
   --skyarc-surface: #f5f3ff;
   --skyarc-card: #ffffff;
   --skyarc-border: #e9d5ff;
@@ -70,6 +73,17 @@ body {
 
   .btn-secondary {
     @apply inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-violet-200 hover:bg-violet-50 rounded-lg transition-colors;
+  }
+
+  .route-pin {
+    @apply flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-md;
+    background: var(--skyarc-night);
+  }
+  .route-pin[data-on="true"] {
+    @apply z-10 h-9 w-9 text-sm;
+    background: var(--skyarc-lamp);
+    color: var(--skyarc-night);
+    box-shadow: 0 0 0 6px rgb(255 176 32 / 0.35);
   }
 
   .card-surface {

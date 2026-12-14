@@ -21,6 +21,7 @@ export default {
         "skyarc-danger": "var(--skyarc-danger)",
       },
       fontFamily: {
+        display: ["var(--font-display)", "Inter", "system-ui", "sans-serif"],
         sans: [
           "Inter",
           "ui-sans-serif",

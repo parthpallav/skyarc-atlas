@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planHighlights, swapDelta } from "./plan-highlights";
+import { planHighlights, swapDelta, spendByFormat } from "./plan-highlights";
 
 const item = (id: string, road: string, type: string, cost: number, score: number, status = "PENDING") => ({
   id,
@@ -58,5 +58,20 @@ describe("swapDelta", () => {
 
   it("leaves unknown values out", () => {
     expect(swapDelta({ cost: 90_000, score: 86 }, {})).toEqual({ price: null, score: null });
+  });
+});
+
+describe("spendByFormat", () => {
+  it("splits the money by format and ignores empty formats", () => {
+    expect(
+      spendByFormat([
+        { inventoryType: "UNIPOLE", budgetAllocated: 60_000 },
+        { inventoryType: "UNIPOLE", budgetAllocated: 40_000 },
+        { inventoryType: "DIGITAL_BILLBOARD", budgetAllocated: 100_000 },
+      ])
+    ).toEqual([
+      { bucket: "hoarding", amount: 100_000 },
+      { bucket: "digital", amount: 100_000 },
+    ]);
   });
 });

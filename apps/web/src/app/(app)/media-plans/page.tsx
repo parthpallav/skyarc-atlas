@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Search, X, Wallet, Clock3 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Search, X, Clock3 } from "lucide-react";
+import { BudgetFigure } from "@/components/budget-figure";
+import { SiteStrip, type PreviewSite } from "@/components/site-strip";
 import { Fact } from "@/components/fact";
 import { createWebApiClient } from "@/lib/api";
 import { formatInr } from "@/lib/format";
@@ -21,6 +23,7 @@ interface MediaPlanListRow {
   status: string;
   totalBudget: number | null;
   allocatedTotal?: number | null;
+  previewSites?: PreviewSite[];
   createdAt: string;
   campaignId: string;
   canApprove?: boolean;
@@ -278,7 +281,9 @@ export default function MediaPlansPage() {
                 key={plan.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} className="flex flex-1 flex-col p-4 sm:p-5">
+                <Link href={href} className="flex flex-1 flex-col">
+                  <SiteStrip sites={plan.previewSites ?? []} total={siteCount} />
+                  <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span
@@ -286,7 +291,7 @@ export default function MediaPlansPage() {
                       >
                         {status.label}
                       </span>
-                      <h2 className="mt-2 truncate text-base font-semibold text-slate-900 group-hover:text-primary">
+                      <h2 className="mt-2 truncate font-display text-2xl font-bold text-slate-900 group-hover:text-primary">
                         {plan.name}
                       </h2>
                       <p className="mt-0.5 truncate text-xs text-muted">
@@ -299,11 +304,14 @@ export default function MediaPlansPage() {
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-violet-300 transition-colors group-hover:text-primary" />
                   </div>
 
+                  {plan.allocatedTotal != null ? (
+                    <div className="mt-4">
+                      <BudgetFigure spent={plan.allocatedTotal} budget={plan.totalBudget} />
+                    </div>
+                  ) : null}
+
                   <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-slate-800">
                     <Fact icon={MapPin} label="Sites">{siteCount}</Fact>
-                    {plan.allocatedTotal != null ? (
-                      <Fact icon={Wallet} label="Planned spend">{formatInr(plan.allocatedTotal)}</Fact>
-                    ) : null}
                     <Fact icon={CalendarDays} label="Campaign dates">
                       {flightLabel(plan.campaign?.startDate, plan.campaign?.endDate)}
                     </Fact>
@@ -312,6 +320,7 @@ export default function MediaPlansPage() {
                         {plan.pendingVendorItemCount}
                       </Fact>
                     ) : null}
+                  </div>
                   </div>
                 </Link>
               </article>

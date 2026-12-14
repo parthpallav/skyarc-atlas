@@ -85,3 +85,17 @@ export function swapDelta(
       next.score != null && current.score != null ? Math.round(next.score - current.score) : null,
   };
 }
+
+/** Money spent on each format, for the spend bar. */
+export function spendByFormat(
+  items: ReadonlyArray<{ inventoryType?: string | null; budgetAllocated: number }>
+) {
+  return (["hoarding", "digital", "kiosk", "other"] as const)
+    .map((bucket) => ({
+      bucket,
+      amount: items
+        .filter((item) => inventoryTypeBucket(item.inventoryType) === bucket)
+        .reduce((sum, item) => sum + item.budgetAllocated, 0),
+    }))
+    .filter((row) => row.amount > 0);
+}

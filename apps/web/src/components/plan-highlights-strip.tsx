@@ -1,6 +1,4 @@
-import { CheckCircle2, Clock3, MapPin, Route, Wallet } from "lucide-react";
-import { Fact } from "@/components/fact";
-import { FORMAT_WORDS, formatIcon } from "@/components/site-icons";
+import { CheckCircle2, Clock3, MapPin, Route, Wallet, type LucideIcon } from "lucide-react";
 import { formatInr } from "@/lib/format";
 import { planHighlights } from "@/lib/plan-highlights";
 
@@ -15,42 +13,51 @@ export function PlanHighlightsStrip({
   isCurrentPlan: boolean;
 }) {
   const waiting = highlights.awaitingApproval;
-  const over = highlights.overBy > 1;
 
   return (
     <div
       aria-label="Plan summary"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-primary/15 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+      className="flex shrink-0 flex-wrap items-end gap-x-5 gap-y-2 sm:gap-x-6"
     >
-      <Fact icon={MapPin} label="Sites">{highlights.siteCount}</Fact>
+      <Stat icon={MapPin} label="Sites" value={highlights.siteCount} />
       {highlights.corridors > 0 ? (
-        <Fact icon={Route} label="Roads covered">{highlights.corridors}</Fact>
+        <Stat icon={Route} label="Roads covered" value={highlights.corridors} />
       ) : null}
-      {highlights.formatCounts.map((row) => (
-        <Fact key={row.bucket} icon={formatIcon(row.bucket)} label={FORMAT_WORDS[row.bucket]!}>
-          {row.count}
-        </Fact>
-      ))}
-      {showMoney && (over || highlights.unused > 0) ? (
-        <Fact
-          icon={Wallet}
-          label={over ? "Over budget" : "Unused budget"}
-          className={over ? "text-rose-700" : "text-muted"}
-        >
-          {formatInr(over ? highlights.overBy : highlights.unused)} {over ? "over" : "left"}
-        </Fact>
+      {showMoney && highlights.overBy > 1 ? (
+        <Stat icon={Wallet} label="Over budget" value={formatInr(highlights.overBy)} tone="text-rose-300" />
+      ) : showMoney && highlights.unused > 0 ? (
+        <Stat icon={Wallet} label="Unused budget" value={formatInr(highlights.unused)} />
       ) : null}
       {isCurrentPlan ? (
         waiting > 0 ? (
-          <Fact icon={Clock3} label="Sites awaiting confirmation" className="text-amber-700">
-            {waiting} waiting
-          </Fact>
+          <Stat icon={Clock3} label="Waiting" value={waiting} tone="text-[var(--skyarc-lamp)]" />
         ) : (
-          <Fact icon={CheckCircle2} label="All sites confirmed" className="text-emerald-700">
-            Confirmed
-          </Fact>
+          <Stat icon={CheckCircle2} label="Confirmed" value="All" tone="text-emerald-300" />
         )
       ) : null}
+    </div>
+  );
+}
+
+/** A headline figure with its icon and a one- or two-word name. */
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  tone = "text-white",
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: React.ReactNode;
+  tone?: string;
+}) {
+  return (
+    <div>
+      <p className={`flex items-center gap-1.5 font-display text-2xl font-bold leading-none tabular-nums sm:text-3xl ${tone}`}>
+        <Icon className="h-5 w-5 opacity-70" aria-hidden />
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-white/60">{label}</p>
     </div>
   );
 }

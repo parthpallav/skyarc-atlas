@@ -43,6 +43,7 @@ import {
   flightPriceForInventory,
   plannedSpend,
 } from "../../lib/media-planning/rates.js";
+import { sitePreview } from "../../lib/media-planning/site-preview.js";
 import { syncCampaignLifecycle } from "../../lib/media-planning/campaign-lifecycle.js";
 import {
   evaluateCampaignActivationReadiness,
@@ -175,6 +176,8 @@ function serializeMediaPlan(
             id: string;
             name: string;
             road: string | null;
+            latitude?: number | null;
+            longitude?: number | null;
             skyarcSiteCode?: string | null;
             organizationId: string | null;
             skyarcCommercialJson?: unknown;
@@ -314,6 +317,8 @@ function serializeMediaPlan(
         name: displayName,
         skyarcSiteCode,
         road: location.road,
+        latitude: location.latitude ?? null,
+        longitude: location.longitude ?? null,
         coverImageUrl: coverUrls.get(location.id) ?? null,
       },
       insights,
@@ -402,6 +407,8 @@ const mediaPlanInclude = {
                   name: true,
                   road: true,
                   city: true,
+                  latitude: true,
+                  longitude: true,
                   skyarcSiteCode: true,
                   organizationId: true,
                   skyarcCommercialJson: true,
@@ -567,6 +574,18 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
             totalBudget: true,
             name: true,
             _count: { select: { items: true } },
+            items: {
+              orderBy: { rank: "asc" },
+              select: {
+                budgetAllocated: true,
+                inventory: {
+                  select: {
+                    inventoryType: true,
+                    screen: { select: { location: { select: { id: true, organizationId: true } } } },
+                  },
+                },
+              },
+            },
           },
           orderBy: { createdAt: "desc" },
           take: 3,
@@ -615,6 +634,16 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
                 totalBudget:
                   latestPlan.totalBudget != null ? Number(latestPlan.totalBudget) : null,
                 siteCount: latestPlan._count.items,
+                allocatedTotal:
+                  isVendorUser(request.user) && campaign.createdByUserId !== request.user.id
+                    ? null
+                    : plannedSpend(latestPlan.items),
+                previewSites: sitePreview(
+                  latestPlan.items,
+                  isVendorUser(request.user) && campaign.createdByUserId !== request.user.id
+                    ? (request.user.organizationId ?? "__none__")
+                    : undefined
+                ),
               }
             : null,
           _count: campaign._count,
@@ -1652,10 +1681,12 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               budgetAllocated: true,
               inventory: {
                 select: {
-                  screen: { select: { location: { select: { organizationId: true } } } },
+                  inventoryType: true,
+                  screen: { select: { location: { select: { id: true, organizationId: true } } } },
                 },
               },
             },
+            orderBy: { rank: "asc" },
           },
           _count: { select: { items: true } },
         },
@@ -1703,6 +1734,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               ? null
               : plannedSpend(visibleItems),
           isSiteRequest,
+          previewSites: sitePreview(visibleItems),
           pendingVendorItemCount,
           needsVendorAction: plan.status === "APPROVED" && pendingVendorItemCount > 0,
           canApprove:

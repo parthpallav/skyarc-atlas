@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Barlow_Condensed, Inter } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { MicrosoftClarity } from "@/components/microsoft-clarity";
 import { PwaServiceWorker } from "@/components/pwa-service-worker";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+/** Condensed road-signage face for titles and headline figures. */
+const barlow = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+});
 
 export const viewport: Viewport = {
   themeColor: [
@@ -36,7 +42,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={inter.className} suppressHydrationWarning>
+      <body className={`${inter.variable} ${barlow.variable}`} suppressHydrationWarning>
         <PwaServiceWorker />
         <MicrosoftClarity />
         <Providers>{children}</Providers>
