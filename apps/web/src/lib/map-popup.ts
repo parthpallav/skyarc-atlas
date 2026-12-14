@@ -1,3 +1,5 @@
+import { buildSiteScene, SITE_ILLUSTRATION_LABEL } from "@skyarc/shared";
+import { sitePhoto } from "./site-photo";
 import { formatInventoryType } from "@skyarc/shared";
 
 export type MapLiveInventory = {
@@ -42,13 +44,27 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** The same drawing the React screens use, for the map's HTML popup. */
+function illustrationMarkup(seed: string, height: number): string {
+  const scene = buildSiteScene(seed);
+  const shapes = scene.shapes
+    .map((shape) =>
+      shape.kind === "rect"
+        ? `<rect x="${shape.x}" y="${shape.y}" width="${shape.w}" height="${shape.h}" fill="${shape.fill}"/>`
+        : `<circle cx="${shape.x}" cy="${shape.y}" r="${shape.r}" fill="${shape.fill}"/>`
+    )
+    .join("");
+  return `<svg class="map-popup-image" viewBox="0 0 ${scene.width} ${scene.height}" preserveAspectRatio="xMidYMid slice" style="width:100%;height:${height}px" role="img" aria-label="${SITE_ILLUSTRATION_LABEL}">${shapes}</svg>`;
+}
+
 function imageBlock(location: MapLocationPin, maxHeight: number): string {
   const name = escapeHtml(location.name);
-  if (location.coverImageUrl) {
-    const src = escapeHtml(location.coverImageUrl);
+  const photo = sitePhoto(location.coverImageUrl);
+  if (photo) {
+    const src = escapeHtml(photo);
     return `<img src="${src}" alt="${name}" class="map-popup-image" style="max-height:${maxHeight}px" loading="lazy" />`;
   }
-  return `<div class="map-popup-no-image" style="height:${Math.min(maxHeight, 88)}px">No photo</div>`;
+  return illustrationMarkup(location.id, maxHeight);
 }
 
 export function pinLiveStatus(location: MapLocationPin): MapLiveInventory["status"] {
@@ -98,9 +114,10 @@ export function createMapPinElement(
   el.style.borderColor = color;
   el.title = `${location.name} · ${status}`;
 
-  if (location.coverImageUrl) {
+  const thumb = sitePhoto(location.coverImageUrl);
+  if (thumb) {
     const img = document.createElement("img");
-    img.src = location.coverImageUrl;
+    img.src = thumb;
     img.alt = location.name;
     img.loading = "lazy";
     img.className = "map-photo-pin__img";

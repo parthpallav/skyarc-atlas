@@ -1,5 +1,6 @@
 "use client";
 
+import { sitePhoto } from "@/lib/site-photo";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -289,7 +290,7 @@ export default function LocationDetailPage() {
     );
   }
 
-  const galleryImages =
+  const storedImages =
     assets && assets.length > 0
       ? assets.map((a) => ({
           id: a.id,
@@ -302,6 +303,7 @@ export default function LocationDetailPage() {
       : location.coverImageUrl
         ? [{ id: "cover", url: location.coverImageUrl, kind: "PHOTO", viewLabel: "Front" }]
         : [];
+  const galleryImages = storedImages.filter((image) => sitePhoto(image.url));
 
   const commercialView = showVendorCommercial
     ? (location.commercialView as

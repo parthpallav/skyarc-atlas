@@ -1,5 +1,6 @@
 "use client";
 
+import { sitePhoto } from "@/lib/site-photo";
 import { SiteIllustration } from "@/components/site-illustration";
 
 import { useEffect, useState } from "react";
@@ -32,12 +33,13 @@ export function LocationCardMedia({
   illustrationSeed,
   inventoryType,
 }: LocationCardMediaProps) {
-  const items =
+  const stored =
     previewMedia && previewMedia.length > 0
       ? [...previewMedia].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       : coverImageUrl
         ? [{ id: "cover", url: coverImageUrl, contentType: "image/*" }]
         : [];
+  const items = stored.filter((item) => sitePhoto(item.url));
 
   const [index, setIndex] = useState(0);
   const [hovering, setHovering] = useState(false);

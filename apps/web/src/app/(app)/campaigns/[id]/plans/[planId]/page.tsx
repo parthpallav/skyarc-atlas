@@ -1,5 +1,6 @@
 "use client";
 
+import { sitePhoto } from "@/lib/site-photo";
 import { SiteIllustration } from "@/components/site-illustration";
 
 import Link from "next/link";
@@ -936,9 +937,9 @@ export default function MediaPlanDetailPage() {
                   >
                     {idx + 1}
                   </span>
-                  {item.location?.coverImageUrl ? (
+                  {sitePhoto(item.location?.coverImageUrl) ? (
                     <Image
-                      src={item.location.coverImageUrl}
+                      src={sitePhoto(item.location?.coverImageUrl)!}
                       alt=""
                       fill
                       className="object-cover"
@@ -1017,10 +1018,10 @@ export default function MediaPlanDetailPage() {
         <div className={cn(workspacePanelScroll, "xl:grid xl:grid-cols-[minmax(0,44%)_minmax(0,1fr)] xl:content-start")}>
           <div className="min-w-0 xl:border-r xl:border-violet-100">
           <div className="relative aspect-video w-full overflow-hidden bg-slate-200">
-            {selectedItem.location?.coverImageUrl ? (
+            {sitePhoto(selectedItem.location?.coverImageUrl) ? (
               <Image
-                src={selectedItem.location.coverImageUrl}
-                alt={selectedItem.location.name}
+                src={sitePhoto(selectedItem.location?.coverImageUrl)!}
+                alt={selectedItem.location?.name ?? "Site"}
                 fill
                 className="object-cover"
                 sizes="(max-width: 768px) 100vw, 60vw"
