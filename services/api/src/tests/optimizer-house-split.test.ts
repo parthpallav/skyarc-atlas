@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { optimizeMediaPlan, type InventoryCandidate } from "../lib/media-planning/optimizer.js";
 import { buildOptimizerCandidates } from "../lib/media-planning/run-optimization.js";
+
+// Pure calculations: no database needed (CI has none).
+vi.mock("../lib/prisma.js", () => ({ prisma: {} }));
 
 const site = (
   inventoryId: string,

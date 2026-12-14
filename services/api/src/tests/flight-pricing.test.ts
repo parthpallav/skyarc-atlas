@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { campaignFlightDays, flightPriceForInventory, proposalTotals, plannedSpend } from "../lib/media-planning/rates.js";
 import { catalogSiteFromInventory } from "../lib/media-planning/run-optimization.js";
+
+// Pure calculations: no database needed (CI has none).
+vi.mock("../lib/prisma.js", () => ({ prisma: {} }));
 
 /** The web app sends IST midnight and IST end-of-day, which are UTC on the previous day. */
 const istFlight = {
