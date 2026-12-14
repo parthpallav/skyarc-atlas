@@ -30,6 +30,7 @@ import {
   availableSitesForPlan,
   parseInventorySpecs,
 } from "../../lib/media-planning/run-optimization.js";
+import { holdNote } from "../../lib/media-planning/pdf-content.js";
 import { holdMinutesForPlan } from "../../lib/media-planning/hold-policy.js";
 import {
   canViewCampaign,
@@ -397,6 +398,7 @@ const mediaPlanInclude = {
                   id: true,
                   name: true,
                   road: true,
+                  city: true,
                   skyarcSiteCode: true,
                   organizationId: true,
                   skyarcCommercialJson: true,
@@ -1447,6 +1449,17 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         .filter((id): id is string => Boolean(id));
       const pdfPhotos = await pitchPhotoUrlsForLocations(env, locationIds, storage, 3);
 
+      const activeHold = await prisma.availabilityWindow.findFirst({
+        where: {
+          campaignId,
+          status: "HELD",
+          expiresAt: { gt: new Date() },
+          inventoryId: { in: plan.items.map((item) => item.inventoryId) },
+        },
+        orderBy: { expiresAt: "asc" },
+        select: { expiresAt: true },
+      });
+
       const { buildMediaPlanPdf } = await import("../../lib/media-planning/export-pdf.js");
       const pdfBudget =
         isVendorUser(request.user)
@@ -1463,7 +1476,9 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         endDate: campaign.endDate,
         generatedAt: new Date(),
         totalBudget: pdfBudget,
-        city: brief?.geographicFocus?.[0] ?? null,
+        siteCities: plan.items.map(
+          (item) => (item.inventory.screen.location as { city?: string | null }).city ?? null
+        ),
         brief,
         items: serialized.items.map((item) => {
           const locId = item.location?.id;
@@ -1471,7 +1486,11 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           const skyarcIndex = (item as { skyarcIndex?: { overallScore?: number } }).skyarcIndex;
           const whyThisSite =
             (item as { whyThisSite?: string | null }).whyThisSite ?? item.explanationText ?? null;
-          const listRate = item.pricing?.clientRate ?? null;
+          // List price for the same flight, so a strike-through only shows a real discount.
+          const rawItem = plan.items.find((row) => row.id === item.id);
+          const listRate = rawItem
+            ? flightPriceForInventory(rawItem.inventory, campaign)
+            : null;
           const planRate =
             item.budgetAllocated > 0 ? item.budgetAllocated : listRate;
           const dualScreen = Boolean((item as { dualScreen?: boolean }).dualScreen);
@@ -1518,11 +1537,17 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           };
         }),
         assumptions: [
-          "All prices are customer-facing list rates in Indian Rupees (₹).",
-          "GST, printing, mounting and power are extra unless stated in the commercial agreement.",
-          brief?.constraints?.length
-            ? `Campaign guardrails: ${brief.constraints.join("; ")}`
-            : "Sites are soft-held for the flight dates shown pending confirmation.",
+          "Prices are for the full flight, in Indian Rupees (₹).",
+          "Printing, mounting and power are extra unless stated in the commercial agreement.",
+          holdNote({
+            totalSites: serialized.items.length,
+            confirmed: serialized.items.filter((item) => item.approvalStatus === "APPROVED")
+              .length,
+            heldUntil: activeHold?.expiresAt ?? null,
+          }),
+          ...(brief?.constraints?.length
+            ? [`Campaign guardrails: ${brief.constraints.join("; ")}`]
+            : []),
         ],
       });
 
