@@ -2,7 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
-import { formatInventoryType, formatLighting, isDigitalInventoryType } from "@skyarc/shared";
+import {
+  buildSiteScene,
+  formatInventoryType,
+  formatLighting,
+  isDigitalInventoryType,
+  SITE_ILLUSTRATION_LABEL,
+} from "@skyarc/shared";
 import type { ParsedCampaignBrief } from "../ai/campaign-brief-parse.js";
 import {
   artworkGuidanceForType,
@@ -24,6 +30,8 @@ import { campaignFlightDays, proposalTotals } from "./rates.js";
 
 export interface MediaPlanPdfLineItem {
   rank: number | null;
+  /** Seeds the illustration used when the site has no photograph. */
+  locationId?: string | null;
   productCode: string;
   inventoryType: string;
   locationName: string;
@@ -543,6 +551,35 @@ function drawCheckmark(doc: PDFKit.PDFDocument, x: number, y: number, size = 12)
   doc.restore();
 }
 
+/** Vector stand-in for a missing photograph, always captioned as such. */
+function drawSiteIllustration(
+  doc: PDFKit.PDFDocument,
+  fonts: Fonts,
+  item: MediaPlanPdfLineItem,
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number
+) {
+  const scene = buildSiteScene(item.locationId ?? item.productCode, item.inventoryType);
+  const captionH = 18;
+  const scale = Math.min(boxW / scene.width, (boxH - captionH) / scene.height);
+  const left = x + (boxW - scene.width * scale) / 2;
+  doc.save();
+  doc.translate(left, y).scale(scale);
+  doc.rect(0, 0, scene.width, scene.height).clip();
+  for (const shape of scene.shapes) {
+    if (shape.kind === "rect") doc.rect(shape.x, shape.y, shape.w, shape.h).fill(shape.fill);
+    else doc.circle(shape.x, shape.y, shape.r).fill(shape.fill);
+  }
+  doc.restore();
+  doc
+    .font(fonts.regular)
+    .fontSize(9)
+    .fillColor(COLORS.muted)
+    .text(SITE_ILLUSTRATION_LABEL, x, y + boxH - 13, { width: boxW, align: "center" });
+}
+
 function drawSitePage(
   doc: PDFKit.PDFDocument,
   fonts: Fonts,
@@ -575,14 +612,7 @@ function drawSitePage(
         /* leave grey card */
       }
     } else if (i === 0) {
-      doc
-        .font(fonts.regular)
-        .fontSize(10)
-        .fillColor(COLORS.muted)
-        .text("Site photograph unavailable", x, y + photoH / 2 - 6, {
-          width: photoW,
-          align: "center",
-        });
+      drawSiteIllustration(doc, fonts, item, x, y, photoW, photoH);
     }
   }
 

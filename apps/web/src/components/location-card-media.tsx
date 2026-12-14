@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteIllustration } from "@/components/site-illustration";
+
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { isVideoContentType } from "@skyarc/shared";
@@ -17,6 +19,9 @@ interface LocationCardMediaProps {
   coverImageUrl?: string | null;
   previewMedia?: PreviewMediaItem[];
   className?: string;
+  /** Location id; draws that site's labelled illustration when it has no media. */
+  illustrationSeed?: string;
+  inventoryType?: string | null;
 }
 
 export function LocationCardMedia({
@@ -24,6 +29,8 @@ export function LocationCardMedia({
   coverImageUrl,
   previewMedia,
   className,
+  illustrationSeed,
+  inventoryType,
 }: LocationCardMediaProps) {
   const items =
     previewMedia && previewMedia.length > 0
@@ -88,6 +95,8 @@ export function LocationCardMedia({
             loading="lazy"
           />
         )
+      ) : illustrationSeed ? (
+        <SiteIllustration seed={illustrationSeed} inventoryType={inventoryType} />
       ) : null}
 
       {multi ? (

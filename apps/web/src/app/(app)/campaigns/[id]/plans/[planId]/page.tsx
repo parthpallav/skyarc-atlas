@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteIllustration } from "@/components/site-illustration";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -35,6 +37,8 @@ import {
 import { MediaPlanDetailSkeleton } from "@/components/ui/skeleton";
 import { SiteDemandSignals } from "@/components/site-demand-signals";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { PlanHighlightsStrip } from "@/components/plan-highlights-strip";
+import { planHighlights, swapDelta } from "@/lib/plan-highlights";
 import { cn } from "@/lib/utils";
 import {
   workspaceBodyGrid,
@@ -209,6 +213,20 @@ function SwapAlternativeCards({
           alt.fitReason && alt.fitReason !== "Similar goal fit" ? alt.fitReason : null;
         const type = formatInventoryType(alt.inventoryType);
         const light = formatLighting(alt.lighting);
+        const delta = swapDelta(
+          { cost: item.budgetAllocated, score: item.skyarcIndex?.overallScore },
+          { cost: alt.rateAmount, score: alt.score }
+        );
+        const changes = [
+          delta.price == null
+            ? null
+            : delta.price === 0
+              ? "Same price"
+              : `${formatInr(Math.abs(delta.price))} ${delta.price > 0 ? "more" : "less"}`,
+          delta.score == null || delta.score === 0
+            ? null
+            : `Index ${delta.score > 0 ? "+" : ""}${delta.score}`,
+        ].filter(Boolean);
         const nextTotal = totalAllocated - item.budgetAllocated + (alt.rateAmount ?? 0);
         const overBy = planTotal > 0 ? nextTotal - planTotal : 0;
         const overBudget = overBy > 1;
@@ -238,6 +256,11 @@ function SwapAlternativeCards({
                   <p className="mt-0.5 truncate text-[11px] text-muted">
                     {[alt.road, type, light].filter(Boolean).join(" · ") || "Alternative site"}
                   </p>
+                  {changes.length > 0 ? (
+                    <p className="mt-1 text-[11px] font-semibold text-slate-800">
+                      {changes.join(" · ")}
+                    </p>
+                  ) : null}
                   {reason ? (
                     <p className="mt-1 text-[11px] leading-snug text-slate-600">{reason}</p>
                   ) : null}
@@ -405,7 +428,7 @@ function AvailableOptions({
   if (availableSites.length === 0 && suggestedAdds.length === 0) return null;
 
   return (
-    <section className="card-surface overflow-hidden">
+    <section className="card-surface w-full min-w-0 overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -426,7 +449,7 @@ function AvailableOptions({
       </button>
 
       {open ? (
-        <div className="border-t border-violet-100 px-4 pb-4 space-y-3">
+        <div className="min-w-0 border-t border-violet-100 px-4 pb-4 space-y-3">
           {suggestedAdds.length > 0 ? (
             <div className="pt-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 mb-2">
@@ -513,6 +536,7 @@ export default function MediaPlanDetailPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmCurrentOpen, setConfirmCurrentOpen] = useState(false);
 
   const {
     data: plan,
@@ -712,6 +736,11 @@ export default function MediaPlanDetailPage() {
   const planSummary = plan.summary;
 
   const isAdmin = !isClient && !isVendor;
+  const highlights = planHighlights({
+    items: planItems,
+    budget: planTotal,
+    available: availableSites,
+  });
   const selectedItem =
     planItems.find((i) => i.id === selectedItemId) ?? planItems[0] ?? null;
   const selectedIndex = selectedItem
@@ -743,6 +772,13 @@ export default function MediaPlanDetailPage() {
 
   const alerts = (
     <>
+      {!isVendor ? (
+        <PlanHighlightsStrip
+          highlights={highlights}
+          showMoney={showClientPricing}
+          isCurrentPlan={plan.status === "APPROVED"}
+        />
+      ) : null}
       {planningLocked ? (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800">
           <span className="font-semibold">
@@ -820,7 +856,11 @@ export default function MediaPlanDetailPage() {
               type="button"
               className="btn-primary px-2.5 py-1.5 text-[11px]"
               disabled={approveMutation.isPending}
-              onClick={() => approveMutation.mutate("APPROVED")}
+              onClick={() =>
+                plan.status === "PROPOSED"
+                  ? setConfirmCurrentOpen(true)
+                  : approveMutation.mutate("APPROVED")
+              }
             >
               {approveMutation.isPending
                 ? "…"
@@ -916,9 +956,11 @@ export default function MediaPlanDetailPage() {
                       unoptimized
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-slate-300">
-                      <MapPin className="h-4 w-4" />
-                    </div>
+                    <SiteIllustration
+                      seed={item.location?.id ?? item.id}
+                      inventoryType={item.inventoryType}
+                      compact
+                    />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -939,6 +981,16 @@ export default function MediaPlanDetailPage() {
                   >
                     {vendorBadge.label}
                   </span>
+                  {item.id === highlights.bestVisibilityId ? (
+                    <span className="ml-1 mt-1 inline-flex rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-800">
+                      Top Index
+                    </span>
+                  ) : null}
+                  {showClientPricing && item.id === highlights.bestValueId ? (
+                    <span className="ml-1 mt-1 inline-flex rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
+                      Best value
+                    </span>
+                  ) : null}
                 </div>
                 <div className="shrink-0 text-right">
                   {score != null ? (
@@ -990,9 +1042,10 @@ export default function MediaPlanDetailPage() {
               priority
             />
           ) : (
-            <div className="flex h-full items-center justify-center bg-gradient-to-br from-violet-100 to-slate-100 text-slate-300">
-              <MapPin className="h-10 w-10" />
-            </div>
+            <SiteIllustration
+              seed={selectedItem.location?.id ?? selectedItem.id}
+              inventoryType={selectedItem.inventoryType}
+            />
           )}
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 to-transparent px-4 pb-3 pt-10">
             <p className="font-mono text-[11px] font-semibold text-violet-200">
@@ -1110,7 +1163,7 @@ export default function MediaPlanDetailPage() {
                         showScore
                         planTotal={planTotal}
                         totalAllocated={totalAllocated}
-                        forCustomer
+                        forCustomer={isClient}
                         onSwap={(inventoryId) =>
                           swapMutation.mutate({ itemId: selectedItem.id, inventoryId })
                         }
@@ -1252,7 +1305,7 @@ export default function MediaPlanDetailPage() {
       </div>
 
       {/* Fixed-height master–detail: list scrolls left, scoring/swap stay on the right */}
-      <div className={workspaceBodyGrid("md:grid-cols-[minmax(240px,34%)_1fr]")}>
+      <div className={workspaceBodyGrid("md:grid-cols-[minmax(240px,34%)_minmax(0,1fr)]")}>
         <div className="flex flex-col md:min-h-0">{renderSiteList()}</div>
         <div className="hidden min-h-0 flex-col md:flex">{renderDetailPane()}</div>
       </div>
@@ -1284,6 +1337,18 @@ export default function MediaPlanDetailPage() {
         </>
       ) : null}
 
+      <ConfirmModal
+        open={confirmCurrentOpen}
+        title="Set as current plan"
+        description={`"${planName}" becomes the campaign's plan. Its ${planItems.length} sites are held for 72 hours while media owners confirm.`}
+        confirmLabel="Set as current"
+        busy={approveMutation.isPending}
+        onClose={() => setConfirmCurrentOpen(false)}
+        onConfirm={() => {
+          approveMutation.mutate("APPROVED");
+          setConfirmCurrentOpen(false);
+        }}
+      />
       <ConfirmModal
         open={deleteOpen}
         title="Delete media plan"

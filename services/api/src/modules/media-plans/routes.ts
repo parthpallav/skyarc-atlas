@@ -1165,9 +1165,14 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         )
       );
     }
+    const flightPrices = new Map(
+      eligible.map((inv) => [inv.id, flightPriceForInventory(inv, campaign ?? undefined)])
+    );
     const items = serialized.items.map((item) => ({
       ...item,
-      alternatives: (item.alternatives ?? []).map((alt) => {
+      alternatives: (item.alternatives ?? []).filter(
+        (alt) => siteOwnerOnly || flightPrices.has(String(alt.inventoryId))
+      ).map((alt) => {
         const locationId = typeof alt.locationId === "string" ? alt.locationId : undefined;
         const skyarcSiteCode =
           (locationId ? codeByLocation.get(locationId) : undefined) ??
@@ -1175,8 +1180,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
             typeof alt.skyarcSiteCode === "string" ? alt.skyarcSiteCode : null,
             locationId
           );
+        const price = flightPrices.get(String(alt.inventoryId));
         return {
           ...alt,
+          ...("rateAmount" in alt && price != null ? { rateAmount: price } : {}),
           skyarcSiteCode,
           locationName: siteNameForAudience(
             {
@@ -1228,8 +1235,8 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       ...serialized,
       items,
       remainingBudget,
-      suggestedAdds: sanitizeCatalog(suggestedAddsForRemaining(leftovers, remainingBudget, goal)),
-      availableSites: sanitizeCatalog(availableSitesForPlan(leftovers, remainingBudget, goal)),
+      suggestedAdds: sanitizeCatalog(suggestedAddsForRemaining(leftovers, remainingBudget, goal, campaign ?? undefined)),
+      availableSites: sanitizeCatalog(availableSitesForPlan(leftovers, remainingBudget, goal, campaign ?? undefined)),
       campaign: campaign
         ? {
             id: campaign.id,
@@ -1505,6 +1512,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                 : null;
           return {
             rank: item.rank,
+            locationId: locId ?? null,
             productCode: item.location?.skyarcSiteCode ?? "—",
             inventoryType: item.inventoryType ?? "DIGITAL",
             locationName: item.location?.name ?? "—",

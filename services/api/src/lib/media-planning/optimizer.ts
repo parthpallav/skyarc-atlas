@@ -146,6 +146,12 @@ function roadKey(candidate: InventoryCandidate): string {
 
 /** No single site should take more than this share when others are available. */
 const MAX_SITE_SHARE = 0.45;
+/** A site may cost this many times an even split of the budget per requested site. */
+const FAIR_SHARE_STRETCH = 1.8;
+/** Plans rarely go past this, so it bounds how thin the even split gets. */
+const TYPICAL_PLAN_SITES = 8;
+/** Hoarding, digital and kiosk. */
+const TARGET_FORMATS = 3;
 /** Beyond the minimum, a site must be close in quality to those already chosen. */
 const QUALITY_FLOOR = 0.8;
 /** Kept unspent for the planner's own additions once the plan is nearly complete. */
@@ -193,6 +199,14 @@ export function optimizeMediaPlan(
   const minLocations = Math.min(constraints.minLocations ?? 3, maxLocations);
   const usedRoads = new Set<string>();
   const usedBuckets = new Set<string>();
+  const fairCap =
+    (constraints.totalBudget / Math.max(1, Math.min(maxLocations, TYPICAL_PLAN_SITES))) *
+    FAIR_SHARE_STRETCH;
+  // Only steer towards modest prices when there is a real choice of such sites.
+  const enoughModestSites =
+    remaining.filter((row) => row.rateAmount > 0 && row.rateAmount <= fairCap).length >=
+    minLocations * 2;
+
   while (selected.length < maxLocations) {
     let pool = remaining.filter(
       (candidate) => candidate.rateAmount > 0 && candidate.rateAmount <= leftover
@@ -213,6 +227,13 @@ export function optimizeMediaPlan(
       pool,
       (candidate) => candidate.rateAmount <= constraints.totalBudget * MAX_SITE_SHARE
     );
+    // Get one of each main format in before doubling up on any of them.
+    if (usedBuckets.size < TARGET_FORMATS) {
+      pool = prefer(pool, (candidate) => !usedBuckets.has(bucketOf(candidate.inventoryType)));
+    }
+    if (enoughModestSites) {
+      pool = prefer(pool, (candidate) => candidate.rateAmount <= fairCap);
+    }
     if (selected.length >= Math.max(1, minLocations - 1)) {
       pool = prefer(pool, (candidate) => leftover - candidate.rateAmount >= LEFTOVER_FLOOR);
     }

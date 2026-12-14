@@ -4,6 +4,7 @@ import {
   flightPriceForInventory,
   proposalTotals,
 } from "../lib/media-planning/rates.js";
+import { catalogSiteFromInventory } from "../lib/media-planning/run-optimization.js";
 
 /** The web app sends IST midnight and IST end-of-day, which are UTC on the previous day. */
 const istFlight = {
@@ -58,5 +59,28 @@ describe("proposalTotals", () => {
 
   it("is all zero for no sites", () => {
     expect(proposalTotals([])).toEqual({ subtotal: 0, gstPercent: 18, gst: 0, total: 0 });
+  });
+});
+
+describe("add-site catalog", () => {
+  it("lists flight prices and judges affordability with them", () => {
+    const row = {
+      id: "inv-1",
+      inventoryType: "UNIPOLE",
+      screen: {
+        locationId: "loc-1",
+        location: {
+          name: "Site",
+          road: "Yagnik Road",
+          attributes: [],
+          scores: [{ overallScore: 80, overallConfidence: 0.8, componentsJson: {} }],
+          skyarcCommercialJson: { clientRateAmount: 100_000 },
+        },
+      },
+      rateCards: [{ amount: 90_000, period: "monthly" }],
+    };
+    const site = catalogSiteFromInventory(row, 120_000, {}, istFlight);
+    expect(site?.rateAmount).toBe(150_000);
+    expect(site?.fitsRemaining).toBe(false);
   });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteIllustration } from "@/components/site-illustration";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
@@ -413,8 +415,8 @@ export default function RequestDetailPage() {
                       />
                     </div>
                   ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-muted sm:h-24 sm:w-24">
-                      <MapPin className="h-5 w-5 opacity-50" />
+                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg sm:h-24 sm:w-24">
+                      <SiteIllustration seed={item.location?.id ?? item.id} compact />
                     </div>
                   )}
 

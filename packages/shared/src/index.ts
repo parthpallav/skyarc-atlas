@@ -606,3 +606,10 @@ export {
 
 export * from "./orbit.js";
 export * from "./orbit-mqtt.js";
+
+export {
+  buildSiteScene,
+  SITE_ILLUSTRATION_LABEL,
+  type SceneShape,
+  type SiteScene,
+} from "./site-scene.js";

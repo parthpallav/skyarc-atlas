@@ -1185,6 +1185,8 @@ export default function LocationsPage() {
                 >
                   <LocationCardMedia
                     name={loc.name}
+                    illustrationSeed={loc.id}
+                    inventoryType={loc.primaryFace?.inventoryType ?? loc.inventoryTypes?.[0]}
                     coverImageUrl={loc.coverImageUrl}
                     previewMedia={loc.previewMedia}
                   />

@@ -485,6 +485,7 @@ export function DashboardClassic() {
               >
                 <LocationImage
                   src={location.coverImageUrl}
+                  illustrationSeed={location.id}
                   alt={location.name}
                   aspect="wide"
                   className={`w-full border-0 rounded-xl ${

@@ -52,3 +52,43 @@ describe("optimizeMediaPlan spread", () => {
     expect(only.items).toHaveLength(1);
   });
 });
+
+describe("optimizeMediaPlan per-slot preference", () => {
+  const dear = [
+    site("big-a", 93, 195_000, "Kalawad Road", "UNIPOLE"),
+    site("big-b", 91, 132_000, "Yagnik Road", "DIGITAL_BILLBOARD"),
+  ];
+  const modest = Array.from({ length: 8 }, (_, i) =>
+    site(`modest-${i}`, 84 - i * 0.5, 55_000 + i * 2_000, `Road ${i}`, i % 2 ? "KIOSK" : "STATIC_BILLBOARD")
+  );
+
+  it("chooses more, comparably good sites when there are enough of them", () => {
+    const result = optimizeMediaPlan([...dear, ...modest], {
+      totalBudget: 500_000,
+      maxLocations: 8,
+    });
+    expect(result.items.length).toBeGreaterThanOrEqual(7);
+    expect(result.totalAllocated).toBeLessThanOrEqual(500_000);
+  });
+});
+
+describe("optimizeMediaPlan format mix", () => {
+  const boards = Array.from({ length: 8 }, (_, i) =>
+    site(`static-${i}`, 85 - i * 0.2, 55_000, `Road ${i}`)
+  );
+  const result = optimizeMediaPlan(
+    [
+      ...boards,
+      site("screen", 83, 140_000, "Ring Road", "DIGITAL_BILLBOARD"),
+      site("totem", 80, 36_000, "Yagnik Road", "KIOSK"),
+    ],
+    { totalBudget: 500_000, maxLocations: 8 }
+  );
+
+  it("includes hoarding, digital and kiosk when each is affordable and comparable", () => {
+    const ids = result.items.map((item) => item.inventoryId);
+    expect(ids).toContain("screen");
+    expect(ids).toContain("totem");
+    expect(ids.some((id) => id.startsWith("static"))).toBe(true);
+  });
+});

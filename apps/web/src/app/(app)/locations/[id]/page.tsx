@@ -477,7 +477,11 @@ export default function LocationDetailPage() {
       <section className="overflow-hidden rounded-2xl border border-violet-100 bg-white shadow-card">
         <div className="grid lg:grid-cols-[1.15fr_1fr]">
           <div className="relative min-h-[240px] bg-slate-100 lg:min-h-[420px]">
-            <ImageGallery images={galleryImages} altPrefix={String(location.name)} />
+            <ImageGallery
+              images={galleryImages}
+              altPrefix={String(location.name)}
+              illustrationSeed={id}
+            />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent p-4 pt-16 lg:hidden">
               <p className="font-mono text-[11px] font-bold text-white/90">{skyarcCode}</p>
               <h1 className="text-xl font-semibold text-white">{String(location.name ?? roadLabel)}</h1>

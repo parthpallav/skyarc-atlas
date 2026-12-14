@@ -1,5 +1,7 @@
 "use client";
 
+import { SiteIllustration } from "@/components/site-illustration";
+
 import { ImageIcon, VideoIcon } from "lucide-react";
 import { isVideoContentType } from "@skyarc/shared";
 import { cn } from "@/lib/utils";
@@ -14,6 +16,8 @@ interface LocationImageProps {
   fit?: "cover" | "contain";
   /** When true, fills a positioned parent (no fixed aspect box on this node). */
   fill?: boolean;
+  /** Location id; draws that site's labelled illustration when there is no media. */
+  illustrationSeed?: string;
 }
 
 const aspectClass = {
@@ -30,6 +34,7 @@ export function LocationImage({
   contentType,
   fit,
   fill = false,
+  illustrationSeed,
 }: LocationImageProps) {
   const isVideo = contentType ? isVideoContentType(contentType) : false;
   const objectFit = fit ?? (isVideo ? "contain" : "cover");
@@ -64,6 +69,8 @@ export function LocationImage({
             loading="lazy"
           />
         )
+      ) : illustrationSeed ? (
+        <SiteIllustration seed={illustrationSeed} />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-slate-400">
           <ImageIcon className="w-8 h-8 opacity-50" />

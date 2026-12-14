@@ -22,7 +22,6 @@ import {
 import { buildSiteInsights, resolveFactorScores } from "./insights.js";
 import { invalidateLocationCaches } from "../cache/location-cache.js";
 import {
-  customerRateForInventory,
   flightPriceForInventory,
   type Flight,
 } from "./rates.js";
@@ -360,10 +359,11 @@ export function toAlternativesJson(alternatives: GoalAlternative[]) {
 export function catalogSiteFromInventory(
   inv: InventoryRow,
   remainingBudget: number,
-  goal: ReturnType<typeof parseCampaignGoal>
+  goal: ReturnType<typeof parseCampaignGoal>,
+  flight?: Flight
 ) {
-  const site = inventoryToGoalFitSite(inv);
-  const rate = customerRateForInventory(inv);
+  const site = inventoryToGoalFitSite(inv, flight);
+  const rate = flightPriceForInventory(inv, flight);
   if (!site || rate <= 0) return null;
   const specs = parseInventorySpecs(inv.staticSpecsJson);
   const fit = scoreGoalFit(site, goal);
@@ -389,9 +389,10 @@ export function suggestedAddsForRemaining(
   leftovers: InventoryRow[],
   remainingBudget: number,
   goal: ReturnType<typeof parseCampaignGoal>,
+  flight?: Flight,
   limit = 12
 ) {
-  return availableSitesForPlan(leftovers, remainingBudget, goal, 40)
+  return availableSitesForPlan(leftovers, remainingBudget, goal, flight, 40)
     .filter((row) => row.fitsRemaining)
     .slice(0, limit);
 }
@@ -400,10 +401,11 @@ export function availableSitesForPlan(
   leftovers: InventoryRow[],
   remainingBudget: number,
   goal: ReturnType<typeof parseCampaignGoal>,
+  flight?: Flight,
   limit = 30
 ) {
   return leftovers
-    .map((inv) => catalogSiteFromInventory(inv, remainingBudget, goal))
+    .map((inv) => catalogSiteFromInventory(inv, remainingBudget, goal, flight))
     .filter((row): row is NonNullable<typeof row> => Boolean(row))
     .sort((a, b) => {
       if (a.fitsRemaining !== b.fitsRemaining) return a.fitsRemaining ? -1 : 1;
