@@ -517,7 +517,7 @@ export default function CampaignDetailPage() {
               </h2>
               <p className="mt-0.5 text-sm text-muted">
                 {adtechBooking
-                  ? "Open a plan to curate sites. Set as current plan soft-holds inventory for vendor approval — it does not mark the campaign live."
+                  ? "Open a plan to curate sites. Setting a current plan reserves its sites — it does not start the campaign."
                   : "Open a plan to curate sites. Set as current plan chooses the pack — Mark live is a separate step when you are ready to launch."}
               </p>
             </div>

@@ -29,9 +29,9 @@ type CommitmentSummary = {
   disclaimer?: string;
 };
 
-/** "PENDING_VENDOR_APPROVAL" -> "Pending vendor approval". */
+/** Turns a stored status code into plain words. */
 function statusLabel(code: string): string {
-  const words = code.toLowerCase().replace(/_/g, " ");
+  const words = code.toLowerCase().replace("vendor", "owner").replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -90,7 +90,7 @@ export function CampaignCommitmentPanel({
         ? "Scheduled (marked live)"
         : "Live campaign"
       : data.lifecycleStatus === "PENDING_APPROVAL"
-        ? "Pending approvals / commitments"
+        ? "Awaiting confirmation"
         : data.lifecycleStatus ?? "Draft";
 
   const forClient = audience === "client";
@@ -133,7 +133,7 @@ export function CampaignCommitmentPanel({
           <p className="text-muted">
             {forClient
               ? "No holds yet on this campaign. When Skyarc sets a current plan, soft-held sites appear here."
-              : "No holds or bookings yet. Set a current plan to soft-hold inventory for vendor approval."}
+              : "No reservations yet. Set a current plan to reserve its sites."}
           </p>
         ) : (
           <ul className="space-y-2">
@@ -179,7 +179,7 @@ export function CampaignCommitmentPanel({
             {!forClient && canEdit && data.lifecycleStatus !== "ACTIVE" ? (
               <div className="mt-3 space-y-1.5">
                 <p className="text-xs text-muted">
-                  Vendor approvals alone do not launch the campaign. Mark live is the only step that
+                  Confirmations alone do not start the campaign. Mark live is the only step that
                   sets status to Active.
                 </p>
                 <button
@@ -200,7 +200,7 @@ export function CampaignCommitmentPanel({
             {forClient && data.activation ? (
               <p className="mt-2 text-xs text-muted">
                 {data.activation.checks.pendingVendorItemCount > 0
-                  ? `${data.activation.checks.pendingVendorItemCount} site(s) still awaiting vendor confirmation.`
+                  ? `${data.activation.checks.pendingVendorItemCount} site(s) still awaiting confirmation.`
                   : data.lifecycleStatus === "ACTIVE"
                     ? "Campaign is live or scheduled."
                     : "Waiting on Skyarc to mark the campaign live."}

@@ -47,6 +47,7 @@ import {
   workspacePanelScroll,
   workspaceStickyHeader,
 } from "@/lib/page-layout";
+import { siteConfirmation } from "@/lib/status-labels";
 
 interface PlanItemRow {
   id: string;
@@ -319,26 +320,6 @@ function planLifecycleBadge(status: string, isSiteRequest?: boolean) {
   return {
     label: status || "Draft",
     className: "bg-slate-100 text-slate-700 border-slate-200",
-  };
-}
-
-function lineVendorApprovalBadge(status?: string | null) {
-  const value = (status ?? "PENDING").toUpperCase();
-  if (value === "APPROVED") {
-    return {
-      label: "Vendor ok",
-      className: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    };
-  }
-  if (value === "REJECTED") {
-    return {
-      label: "Vendor no",
-      className: "border-rose-200 bg-rose-50 text-rose-800",
-    };
-  }
-  return {
-    label: "Vendor pending",
-    className: "border-amber-200 bg-amber-50 text-amber-900",
   };
 }
 
@@ -808,8 +789,8 @@ export default function MediaPlanDetailPage() {
       ) : null}
       {showPendingVendor ? (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-          <span className="font-semibold">Request pending.</span> Sites held for this flight;
-          pricing after approval.
+          <span className="font-semibold">Request sent.</span> Sites reserved for these dates;
+          pricing once confirmed.
         </div>
       ) : null}
       {canRespond ? (
@@ -844,7 +825,7 @@ export default function MediaPlanDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2">
           <p className="text-xs font-semibold text-slate-900">
             {plan.status === "PROPOSED"
-              ? "Set as current plan soft-holds sites for vendor approval. Campaign stays draft until Mark live."
+              ? "Setting this as the current plan reserves its sites while owners confirm."
               : "Site request — approve to book"}
           </p>
           <div className="flex gap-1.5">
@@ -940,7 +921,7 @@ export default function MediaPlanDetailPage() {
         {planItems.map((item, idx) => {
           const score = item.skyarcIndex?.overallScore ?? item.insights?.overallScore;
           const on = selectedItem?.id === item.id;
-          const vendorBadge = lineVendorApprovalBadge(item.approvalStatus);
+          const confirmation = siteConfirmation(item.approvalStatus);
           return (
             <li key={item.id}>
               <button
@@ -982,10 +963,10 @@ export default function MediaPlanDetailPage() {
                   <span
                     className={cn(
                       "mt-1 inline-flex rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide",
-                      vendorBadge.className
+                      confirmation.className
                     )}
                   >
-                    {vendorBadge.label}
+                    {confirmation.label}
                   </span>
                   {item.id === highlights.bestVisibilityId ? (
                     <span className="ml-1 mt-1 inline-flex rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-800">
@@ -1087,19 +1068,19 @@ export default function MediaPlanDetailPage() {
             </div>
           </div>
           {(() => {
-            const vendorBadge = lineVendorApprovalBadge(selectedItem.approvalStatus);
+            const confirmation = siteConfirmation(selectedItem.approvalStatus);
             return (
               <div className="border-b border-violet-100 bg-white px-4 py-2.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                  Vendor approval
+                  Site confirmation
                 </p>
                 <span
                   className={cn(
                     "mt-1 inline-flex rounded border px-2 py-0.5 text-[11px] font-bold",
-                    vendorBadge.className
+                    confirmation.className
                   )}
                 >
-                  {vendorBadge.label}
+                  {confirmation.label}
                 </span>
               </div>
             );

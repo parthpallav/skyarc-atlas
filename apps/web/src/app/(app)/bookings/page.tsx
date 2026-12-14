@@ -22,7 +22,7 @@ type BookingRow = {
 const STATUS_LABEL: Record<string, string> = {
   HELD: "Held",
   CONFIRMED: "Confirmed",
-  PENDING_VENDOR_APPROVAL: "Awaiting approval",
+  PENDING_VENDOR_APPROVAL: "Awaiting confirmation",
   PARTIALLY_APPROVED: "Partly approved",
   CANCELLED: "Cancelled",
   EXPIRED: "Expired",

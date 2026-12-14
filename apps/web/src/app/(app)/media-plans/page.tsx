@@ -1,5 +1,6 @@
 "use client";
 
+import { awaitingText } from "@/lib/status-labels";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -128,7 +129,7 @@ export default function MediaPlansPage() {
       ? [
           {
             id: "VENDOR_PENDING" as const,
-            label: "Vendor pending",
+            label: "Awaiting confirmation",
             count: stats.vendorPending,
           },
         ]
@@ -163,7 +164,7 @@ export default function MediaPlansPage() {
             { label: "Total", value: stats.total },
             { label: "Proposed", value: stats.proposed },
             { label: "Approved", value: stats.approved },
-            { label: "Vendor pending", value: stats.vendorPending },
+            { label: "Awaiting confirmation", value: stats.vendorPending },
           ].map((kpi) => (
             <div key={kpi.label} className="card-surface px-3 py-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
@@ -320,7 +321,7 @@ export default function MediaPlansPage() {
                       <p className="mt-0.5 font-medium text-slate-800">
                         {siteCount} {siteCount === 1 ? "site" : "sites"}
                         {(plan.pendingVendorItemCount ?? 0) > 0
-                          ? ` · ${plan.pendingVendorItemCount} vendor pending`
+                          ? ` · ${awaitingText(plan.pendingVendorItemCount ?? 0)}`
                           : null}
                       </p>
                       <p className="text-[11px] text-muted">

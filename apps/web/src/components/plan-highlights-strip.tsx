@@ -24,7 +24,7 @@ export function PlanHighlightsStrip({
   if (isCurrentPlan) {
     notes.push(
       highlights.awaitingApproval > 0
-        ? `${highlights.awaitingApproval} awaiting media-owner approval`
+        ? `${highlights.awaitingApproval} awaiting confirmation`
         : "All sites confirmed"
     );
   }

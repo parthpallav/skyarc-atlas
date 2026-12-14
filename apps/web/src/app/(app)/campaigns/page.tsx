@@ -82,7 +82,7 @@ function campaignLifecycle(row: CampaignRow): {
   if (row.lifecycleStatus === "PENDING_APPROVAL") {
     return {
       key: "planned",
-      label: "Pending approvals",
+      label: "Awaiting confirmation",
       className: "bg-amber-50 text-amber-900 border-amber-200",
     };
   }

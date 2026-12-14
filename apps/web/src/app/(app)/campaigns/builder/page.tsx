@@ -308,7 +308,7 @@ export default function CampaignBuilderPage() {
         <section className="card space-y-4 p-5">
           <h2 className="text-sm font-semibold">Review & sandbox checkout</h2>
           <p className="text-sm text-muted">
-            Vendor approval may still be required after payment. Execution does not start until creative is approved and sites are ready.
+            Site owners may still need to confirm after payment. Execution does not start until creative is approved and sites are ready.
           </p>
           <div className="flex flex-wrap gap-2">
             <button

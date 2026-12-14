@@ -34,7 +34,7 @@ export type CampaignLifecycleStatus =
 export function campaignLifecycleLabel(status: CampaignLifecycleStatus | string | null | undefined) {
   switch (status) {
     case "PENDING_APPROVAL":
-      return "Pending approvals";
+      return "Awaiting confirmation";
     case "ACTIVE":
       return "Live";
     case "COMPLETED":

@@ -1,5 +1,6 @@
 "use client";
 
+import { awaitingText } from "@/lib/status-labels";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -49,10 +50,7 @@ function requestStatusMeta(row: RequestRow) {
       (row.status === "APPROVED" && (row.pendingVendorItemCount ?? 0) > 0))
   ) {
     return {
-      label:
-        (row.pendingVendorItemCount ?? 0) > 0
-          ? `Vendor pending · ${row.pendingVendorItemCount}`
-          : "Vendor pending",
+      label: awaitingText(row.pendingVendorItemCount ?? 0),
       className: "bg-amber-50 text-amber-900 border-amber-200",
     };
   }
@@ -69,7 +67,7 @@ function requestStatusMeta(row: RequestRow) {
     };
   }
   return {
-    label: row.canApprove ? "Needs your approval" : "Pending",
+    label: row.canApprove ? "Needs your approval" : "Awaiting confirmation",
     className: "bg-amber-50 text-amber-900 border-amber-200",
   };
 }
@@ -176,8 +174,8 @@ export default function RequestsPage() {
           isVendor
             ? "Inbound asks on your inventory — including current-plan lines still waiting on you"
             : isInternal
-              ? "Soft-hold site requests plus current plans with vendor lines still pending"
-              : "Soft-hold asks from Locations. Separate from campaign media plans."
+              ? "Sites you asked for, and plan sites still awaiting confirmation"
+              : "Sites you asked to reserve from the site list."
         }
         action={
           <Link href="/locations" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
@@ -349,7 +347,7 @@ export default function RequestsPage() {
                       </p>
                       <p className="mt-0.5 font-medium text-slate-800">
                         {siteCount} {siteCount === 1 ? "site" : "sites"}
-                        {pendingLines > 0 ? ` · ${pendingLines} vendor pending` : " held"}
+                        {pendingLines > 0 ? ` · ${pendingLines} awaiting confirmation` : " held"}
                       </p>
                       {row.totalBudget != null &&
                       row.status === "APPROVED" &&
@@ -357,7 +355,7 @@ export default function RequestsPage() {
                         <p className="text-[11px] text-muted">{formatInrCompact(row.totalBudget)}</p>
                       ) : (
                         <p className="text-[11px] text-muted">
-                          {pendingLines > 0 ? "Awaiting vendor lines" : "Pricing after approval"}
+                          {pendingLines > 0 ? "Awaiting confirmation" : "Pricing once confirmed"}
                         </p>
                       )}
                     </div>
@@ -374,7 +372,7 @@ export default function RequestsPage() {
                       pendingLines === 0 ? (
                         <p className="text-[11px] text-muted">{formatInr(row.totalBudget)}</p>
                       ) : (
-                        <p className="text-[11px] text-muted">Soft hold active</p>
+                        <p className="text-[11px] text-muted">Reserved for you</p>
                       )}
                     </div>
                   </div>
