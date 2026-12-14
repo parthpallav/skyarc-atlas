@@ -218,6 +218,7 @@ model Organization {
   members   User[]
   locations Location[]
   bookings  Booking[] @relation("BookingTenantOrg")
+  clientCampaigns Campaign[] @relation("CampaignClientOrg")
 
   @@index([type, status])
 }
@@ -540,9 +541,12 @@ model Campaign {
   /// When set by Skyarc planner/admin, brand/client may send site requests to media owners.
   readyForSiteRequestsAt DateTime?
   createdByUserId String?                 @db.Uuid
+  /// Brand organisation that may view this campaign (set by a planner, or from the creator).
+  clientOrganizationId String? @db.Uuid
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
 
+  clientOrganization Organization? @relation("CampaignClientOrg", fields: [clientOrganizationId], references: [id])
   advertiser      Advertiser       @relation(fields: [advertiserId], references: [id])
   brief           CampaignBrief?
   mediaPlans      MediaPlan[]
@@ -554,6 +558,7 @@ model Campaign {
   availabilityWindows AvailabilityWindow[]
 
   @@index([lifecycleStatus, startDate, endDate])
+  @@index([clientOrganizationId])
 }
 
 model CampaignBrief {

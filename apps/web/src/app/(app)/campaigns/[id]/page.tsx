@@ -19,6 +19,7 @@ import { formatInr } from "@/lib/format";
 import { formatDateIn, durationDaysBetweenIso } from "@/lib/dates";
 import { CampaignSummary } from "@/components/campaign-summary";
 import { CampaignReservationPanel } from "@/components/campaign-reservation-panel";
+import { CampaignBrandAccess } from "@/components/campaign-brand-access";
 import { CampaignCommitmentPanel } from "@/components/campaign-commitment-panel";
 import { showJourneyGaps } from "@/lib/feature-flags";
 import { showAdtechBooking } from "@/lib/feature-flags";
@@ -63,6 +64,7 @@ interface CampaignDetail {
   startDate?: string | null;
   endDate?: string | null;
   createdByUserId?: string | null;
+  clientOrganizationId?: string | null;
   canEdit?: boolean;
   planningLocked?: boolean;
   isSiteRequest?: boolean;
@@ -572,6 +574,13 @@ export default function CampaignDetailPage() {
             </div>
           </aside>
         </div>
+
+        {!isSiteRequest && isInternal ? (
+          <CampaignBrandAccess
+            campaignId={campaign.id}
+            clientOrganizationId={campaign.clientOrganizationId ?? null}
+          />
+        ) : null}
 
         {!isSiteRequest ? (
           <CampaignCommitmentPanel

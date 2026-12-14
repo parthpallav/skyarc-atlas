@@ -30,6 +30,12 @@ import {
   availableSitesForPlan,
   parseInventorySpecs,
 } from "../../lib/media-planning/run-optimization.js";
+import {
+  canViewCampaign,
+  clientCampaignWhere,
+  redactBriefForSiteOwner,
+  restrictPlanToSiteOwner,
+} from "../../lib/media-planning/campaign-access.js";
 import { flightPriceForInventory } from "../../lib/media-planning/rates.js";
 import { syncCampaignLifecycle } from "../../lib/media-planning/campaign-lifecycle.js";
 import {
@@ -467,9 +473,13 @@ async function loadDemandByLocationIds(
 export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
   fastify.get("/advertisers", { preHandler: [fastify.authenticate] }, async (request) => {
     if (!canReadLocations(request.user)) throw forbidden();
+    const visible = isClientUser(request.user)
+      ? clientCampaignWhere(request.user)
+      : undefined;
     const advertisers = await prisma.advertiser.findMany({
+      where: visible ? { campaigns: { some: visible } } : {},
       orderBy: { name: "asc" },
-      include: { _count: { select: { campaigns: true } } },
+      include: { _count: { select: { campaigns: visible ? { where: visible } : true } } },
     });
     return success(advertisers);
   });
@@ -481,6 +491,17 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       data: { name: body.name, categoryId: body.categoryId },
     });
     return success(advertiser);
+  });
+
+  /** Brand organisations a planner can share a campaign with. */
+  fastify.get("/client-organizations", { preHandler: [fastify.authenticate] }, async (request) => {
+    if (!isInternalUser(request.user)) throw forbidden();
+    const brands = await prisma.organization.findMany({
+      where: { type: "CLIENT", status: "ACTIVE" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+    return success(brands);
   });
 
   fastify.get("/campaigns", { preHandler: [fastify.authenticate] }, async (request) => {
@@ -520,9 +541,7 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
           ],
         }
       : {};
-    const clientScope = isClientUser(request.user)
-      ? { createdByUserId: request.user.id }
-      : {};
+    const clientScope = isClientUser(request.user) ? clientCampaignWhere(request.user) : {};
     const roleScope = { ...vendorScope, ...clientScope };
     const where =
       Object.keys(searchWhere).length > 0 && Object.keys(roleScope).length > 0
@@ -621,26 +640,36 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
     });
     if (!campaign) throw notFound("Campaign not found");
     const ownsCampaign = campaign.createdByUserId === request.user.id;
-    if (isClientUser(request.user) && !ownsCampaign) throw forbidden();
+    if (!canViewCampaign(request.user, campaign)) throw forbidden();
     const briefIsRequest = isSiteRequestBrief(campaign.brief?.structuredRequirementsJson);
-    if (isVendorUser(request.user) && !ownsCampaign) {
-      // Allow inbound site requests that include this vendor's inventory
-      const inbound = await prisma.mediaPlanItem.findFirst({
+    // A media owner may open someone else's campaign only for requests that
+    // include its sites, and then sees only those plans and no client budget.
+    const siteOwnerOnly = isVendorUser(request.user) && !ownsCampaign;
+    let visiblePlans = campaign.mediaPlans;
+    if (siteOwnerOnly) {
+      const orgId = request.user.organizationId ?? "__none__";
+      const asked = await prisma.mediaPlanItem.findMany({
         where: {
-          mediaPlan: { campaignId: id, status: "DRAFT" },
-          inventory: {
-            screen: { location: { organizationId: request.user.organizationId ?? "__none__" } },
-          },
+          mediaPlan: { campaignId: id, status: { in: ["DRAFT", "APPROVED"] } },
+          inventory: { screen: { location: { organizationId: orgId } } },
         },
+        select: { mediaPlanId: true },
       });
-      if (!inbound) throw forbidden();
+      if (asked.length === 0) throw forbidden();
+      visiblePlans = campaign.mediaPlans.flatMap((plan) => {
+        const own = asked.filter((row) => row.mediaPlanId === plan.id).length;
+        return own > 0 ? [{ ...plan, _count: { items: own } }] : [];
+      });
     }
 
     // Active plan = explicitly APPROVED only (user chooses via Set as active).
-    const primaryPlan = campaign.mediaPlans.find((p) => p.status === "APPROVED") ?? null;
+    const primaryPlan = visiblePlans.find((p) => p.status === "APPROVED") ?? null;
 
     const serialized = {
       ...campaign,
+      brief: siteOwnerOnly && campaign.brief
+        ? redactBriefForSiteOwner(campaign.brief)
+        : campaign.brief,
       readyForSiteRequestsAt: campaign.readyForSiteRequestsAt,
       readyForSiteRequests: Boolean(campaign.readyForSiteRequestsAt),
       canMarkReady: canMarkCampaignReadyForSiteRequests(request.user),
@@ -655,14 +684,14 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       canEdit:
         canMutateCampaign(request.user, campaign) &&
         !campaignPlanningLockedForApi(campaign.lifecycleStatus),
-      mediaPlans: campaign.mediaPlans.map((plan) => ({
+      mediaPlans: visiblePlans.map((plan) => ({
         ...plan,
         isPrimary: primaryPlan?.id === plan.id,
         isRequestDraft:
           plan.status === "DRAFT" &&
           (briefIsRequest || plan.name.toLowerCase().includes("request")),
         totalBudget:
-          isVendorUser(request.user) && plan.status !== "APPROVED" && ownsCampaign
+          siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
             ? null
             : plan.totalBudget != null
               ? Number(plan.totalBudget)
@@ -706,10 +735,10 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       const id = uuidSchema.parse((request.params as { id: string }).id);
       const campaign = await prisma.campaign.findUnique({
         where: { id },
-        select: { id: true, createdByUserId: true },
+        select: { id: true, createdByUserId: true, clientOrganizationId: true },
       });
       if (!campaign) throw notFound("Campaign not found");
-      if (isClientUser(request.user) && campaign.createdByUserId !== request.user.id) {
+      if (!canViewCampaign(request.user, campaign)) {
         throw forbidden();
       }
       if (isVendorUser(request.user)) throw forbidden();
@@ -817,6 +846,9 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
         startDate: body.startDate ? new Date(body.startDate) : undefined,
         endDate: body.endDate ? new Date(body.endDate) : undefined,
         createdByUserId: request.user.id,
+        clientOrganizationId: isClientUser(request.user)
+          ? (request.user.organizationId ?? null)
+          : null,
         lifecycleStatus: isRequest ? "PENDING_APPROVAL" : "DRAFT",
         ...(body.briefText || hasStructured
           ? {
@@ -857,6 +889,16 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
 
     const body = updateCampaignBodySchema.parse(request.body ?? {});
     const advertiserId = await resolveAdvertiserId(body);
+    if (body.clientOrganizationId !== undefined) {
+      if (!isInternalUser(request.user)) throw forbidden();
+      if (body.clientOrganizationId) {
+        const brand = await prisma.organization.findFirst({
+          where: { id: body.clientOrganizationId, type: "CLIENT", status: "ACTIVE" },
+          select: { id: true },
+        });
+        if (!brand) throw validationError("Choose an active brand organisation.");
+      }
+    }
     const hasStructured = Boolean(
       body.structuredRequirements && Object.keys(body.structuredRequirements).length > 0
     );
@@ -866,6 +908,9 @@ export async function campaignRoutes(fastify: FastifyInstance, ai: AIProvider) {
       data: {
         ...(body.name ? { name: body.name } : {}),
         ...(advertiserId ? { advertiserId } : {}),
+        ...(body.clientOrganizationId !== undefined
+          ? { clientOrganizationId: body.clientOrganizationId }
+          : {}),
         ...(body.startDate ? { startDate: new Date(body.startDate) } : {}),
         ...(body.endDate ? { endDate: new Date(body.endDate) } : {}),
         ...(body.briefText || hasStructured
@@ -1037,7 +1082,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       })),
       user.id
     );
-    const serialized = serializeMediaPlan(plan, covers, {
+    let serialized = serializeMediaPlan(plan, covers, {
       showPricing: commercial?.showPricing ?? false,
       showScores: isInternalUser(user),
       forCustomer,
@@ -1073,10 +1118,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         };
       });
     }
-    const remainingBudget = hideVendorPricing ? 0 : (serialized.remainingBudget ?? 0);
     const campaign = await prisma.campaign.findUnique({
       where: { id: plan.campaignId },
       select: {
+        createdByUserId: true,
         id: true,
         name: true,
         startDate: true,
@@ -1086,7 +1131,14 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         brief: { select: { structuredRequirementsJson: true } },
       },
     });
-    const eligible = await loadEligibleInventory(prisma, {
+    const siteOwnerOnly = isVendorUser(user) && campaign?.createdByUserId !== user.id;
+    if (siteOwnerOnly) {
+      serialized = restrictPlanToSiteOwner(serialized, user.organizationId ?? "__none__");
+      serialized.summary = buildPlanSummary(serialized.items.map((item) => item.insights));
+    }
+    const remainingBudget =
+      hideVendorPricing || siteOwnerOnly ? 0 : (serialized.remainingBudget ?? 0);
+    const eligible = siteOwnerOnly ? [] : await loadEligibleInventory(prisma, {
       startDate: campaign?.startDate,
       endDate: campaign?.endDate,
     });
@@ -1261,6 +1313,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               startDate: true,
               endDate: true,
               createdByUserId: true,
+              clientOrganizationId: true,
               lifecycleStatus: true,
               brief: { select: { structuredRequirementsJson: true } },
             },
@@ -1270,8 +1323,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       if (!plan) throw notFound("Media plan not found");
       const campaignMeta = plan.campaign as {
         createdByUserId?: string | null;
+        clientOrganizationId?: string | null;
         brief?: { structuredRequirementsJson?: unknown };
       };
+      if (!canViewCampaign(request.user, campaignMeta)) throw forbidden();
       const ownsCampaign = campaignMeta.createdByUserId === request.user.id;
       const orgId = request.user.organizationId;
       const ownedItemCount = isVendorUser(request.user)
@@ -1301,8 +1356,8 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           ) &&
           canApproveMediaPlan(request.user) &&
           (plan.status === "DRAFT" || plan.status === "PROPOSED"),
-        canRespond: journeyGapsEnabled()
-          ? !campaignPlanningLockedForApi(
+        canRespond:
+          !campaignPlanningLockedForApi(
               (serialized as { campaign?: { lifecycleStatus?: string } }).campaign
                 ?.lifecycleStatus
             ) &&
@@ -1315,10 +1370,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                     item.inventory.screen.location.organizationId === orgId &&
                     ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") ===
                       "PENDING"
-                )))
-          : canRespondToSiteRequest(request.user) &&
-            plan.status === "DRAFT" &&
-            ownedItemCount > 0,
+                ))),
         ownedItemCount,
         pricingVisible:
           !isVendorUser(request.user) || plan.status === "APPROVED",
@@ -1367,6 +1419,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         },
       });
       if (!campaign) throw notFound("Campaign not found");
+      if (!canViewCampaign(request.user, campaign)) throw forbidden();
       if (isVendorUser(request.user) && campaign.createdByUserId !== request.user.id) {
         throw forbidden();
       }
@@ -1510,30 +1563,27 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
                 },
               },
             },
-            ...(journeyGapsEnabled()
-              ? [
-                  {
-                    status: "APPROVED" as const,
-                    items: {
-                      some: {
-                        approvalStatus: "PENDING" as const,
-                        inventory: {
-                          screen: {
-                            location: { organizationId: vendorOrgId },
-                          },
-                        },
-                      },
-                    },
+            {
+              status: "APPROVED" as const,
+              items: {
+                some: {
+                  approvalStatus: "PENDING" as const,
+                  inventory: {
+                    screen: { location: { organizationId: vendorOrgId } },
                   },
-                ]
-              : []),
+                },
+              },
+            },
           ],
         }
       : {};
+    const roleScope = isClientUser(request.user)
+      ? { campaign: clientCampaignWhere(request.user) }
+      : vendorScope;
     const where =
-      Object.keys(searchWhere).length > 0 && Object.keys(vendorScope).length > 0
-        ? { AND: [searchWhere, vendorScope] }
-        : { ...searchWhere, ...vendorScope };
+      Object.keys(searchWhere).length > 0 && Object.keys(roleScope).length > 0
+        ? { AND: [searchWhere, roleScope] }
+        : { ...searchWhere, ...roleScope };
 
     const [plans, total] = await Promise.all([
       prisma.mediaPlan.findMany({
@@ -1549,17 +1599,21 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               startDate: true,
               endDate: true,
               lifecycleStatus: true,
+              createdByUserId: true,
               advertiser: { select: { id: true, name: true } },
               brief: { select: { structuredRequirementsJson: true } },
             },
           },
-          ...(journeyGapsEnabled()
-            ? {
-                items: {
-                  select: { approvalStatus: true },
+          items: {
+            select: {
+              approvalStatus: true,
+              inventory: {
+                select: {
+                  screen: { select: { location: { select: { organizationId: true } } } },
                 },
-              }
-            : {}),
+              },
+            },
+          },
           _count: { select: { items: true } },
         },
       }),
@@ -1573,8 +1627,18 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           isSiteRequestBrief(briefJson) ||
           plan.status === "DRAFT" ||
           plan.name.toLowerCase().includes("request");
-        const base = {
-          ...plan,
+        const { items, ...planRow } = plan;
+        const siteOwnerOnly =
+          isVendorUser(request.user) && plan.campaign?.createdByUserId !== request.user.id;
+        const visibleItems = siteOwnerOnly
+          ? items.filter((item) => item.inventory.screen.location.organizationId === vendorOrgId)
+          : items;
+        const pendingVendorItemCount = visibleItems.filter(
+          (item) => item.approvalStatus === "PENDING"
+        ).length;
+        return {
+          ...planRow,
+          _count: { items: visibleItems.length },
           campaign: plan.campaign
             ? {
                 id: plan.campaign.id,
@@ -1586,35 +1650,18 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
               }
             : null,
           totalBudget:
-            isVendorUser(request.user) && plan.status !== "APPROVED"
+            siteOwnerOnly || (isVendorUser(request.user) && plan.status !== "APPROVED")
               ? null
               : plan.totalBudget != null
                 ? Number(plan.totalBudget)
                 : null,
           isSiteRequest,
-          canApprove:
-            canApproveMediaPlan(request.user) &&
-            (plan.status === "DRAFT" || plan.status === "PROPOSED"),
-        };
-        if (!journeyGapsEnabled()) {
-          return base;
-        }
-        const pendingVendorItemCount = (
-          plan as { items?: { approvalStatus: string }[] }
-        ).items?.filter((item) => item.approvalStatus === "PENDING").length ?? 0;
-        const { items: _items, ...planRest } = plan as typeof plan & {
-          items: { approvalStatus: string }[];
-        };
-        return {
-          ...planRest,
-          campaign: base.campaign,
-          totalBudget: base.totalBudget,
-          isSiteRequest: base.isSiteRequest,
           pendingVendorItemCount,
           needsVendorAction: plan.status === "APPROVED" && pendingVendorItemCount > 0,
           canApprove:
             !campaignPlanningLockedForApi(plan.campaign?.lifecycleStatus) &&
-            base.canApprove,
+            canApproveMediaPlan(request.user) &&
+            (plan.status === "DRAFT" || plan.status === "PROPOSED"),
         };
       }),
       listMeta(query.page, query.limit, total)
@@ -1826,12 +1873,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         throw forbidden("This request has no inventory from your organization");
       }
 
-      const respondPool = journeyGapsEnabled()
-        ? ownedItems.filter(
-            (item) =>
-              ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") === "PENDING"
-          )
-        : ownedItems;
+      const respondPool = ownedItems.filter(
+        (item) =>
+          ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") === "PENDING"
+      );
 
       const targetIds = body.inventoryIds?.length
         ? respondPool
@@ -1840,7 +1885,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         : respondPool.map((item) => item.id);
       if (targetIds.length === 0) {
         throw validationError(
-          journeyGapsEnabled() && respondPool.length === 0
+          respondPool.length === 0
             ? "No pending sites left for your organization on this plan"
             : "No matching owned sites in this request"
         );
