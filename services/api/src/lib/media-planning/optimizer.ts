@@ -144,10 +144,38 @@ function roadKey(candidate: InventoryCandidate): string {
   return (candidate.road ?? "").trim().toLowerCase();
 }
 
+/** No single site should take more than this share when others are available. */
+const MAX_SITE_SHARE = 0.45;
+/** Beyond the minimum, a site must be close in quality to those already chosen. */
+const QUALITY_FLOOR = 0.8;
+/** Kept unspent for the planner's own additions once the plan is nearly complete. */
+const LEFTOVER_FLOOR = 40_000;
+
+function qualityOf(row: InventoryCandidate): number {
+  return row.goalFit ?? row.score;
+}
+
+function cheapestTotal(rows: InventoryCandidate[], count: number): number {
+  if (count <= 0) return 0;
+  return rows
+    .map((row) => row.rateAmount)
+    .sort((a, b) => a - b)
+    .slice(0, count)
+    .reduce((sum, rate) => sum + rate, 0);
+}
+
+/** Narrow a pool by a preference, but never to nothing. */
+function prefer<Row extends InventoryCandidate>(
+  pool: Row[],
+  test: (row: Row) => boolean
+): Row[] {
+  const kept = pool.filter(test);
+  return kept.length > 0 ? kept : pool;
+}
+
 /**
- * Packs a curated mix at real customer list prices.
- * After a minimum coverage set (roads + formats), leftover is left for the
- * planner to add from the available-site catalog — we do not stuff cheap fillers.
+ * Packs a mix of roads and formats at real customer prices, up to the number of
+ * sites asked for. Weak sites are never added just to use up the budget.
  */
 export function optimizeMediaPlan(
   candidates: InventoryCandidate[],
@@ -165,37 +193,28 @@ export function optimizeMediaPlan(
   const minLocations = Math.min(constraints.minLocations ?? 3, maxLocations);
   const usedRoads = new Set<string>();
   const usedBuckets = new Set<string>();
-  /** Once mix is in, keep leftover under this so the catalog stays addable. */
-  const plannerChoiceBand = 200_000;
-  const leftoverFloor = 40_000;
-
   while (selected.length < maxLocations) {
-    const affordable = remaining.filter(
+    let pool = remaining.filter(
       (candidate) => candidate.rateAmount > 0 && candidate.rateAmount <= leftover
     );
-    if (affordable.length === 0) break;
-
-    const mixReady =
-      selected.length >= minLocations && usedRoads.size >= 2 && usedBuckets.size >= 2;
-    if (mixReady && leftover < plannerChoiceBand) {
-      break;
+    if (selected.length >= minLocations) {
+      const average = selected.reduce((sum, row) => sum + qualityOf(row), 0) / selected.length;
+      pool = pool.filter((candidate) => qualityOf(candidate) >= average * QUALITY_FLOOR);
     }
+    if (pool.length === 0) break;
 
-    let pool = affordable;
-    if (mixReady) {
-      const coverage = affordable.filter((candidate) => {
-        const road = roadKey(candidate);
-        return (road && !usedRoads.has(road)) || !usedBuckets.has(bucketOf(candidate.inventoryType));
-      });
-      if (coverage.length === 0) break;
-      pool = coverage;
-    }
-
+    // Leave enough to still reach the minimum number of sites.
+    const stillNeeded = minLocations - selected.length - 1;
+    pool = prefer(pool, (candidate) => {
+      const others = remaining.filter((row) => row !== candidate && row.rateAmount > 0);
+      return candidate.rateAmount + cheapestTotal(others, stillNeeded) <= leftover;
+    });
+    pool = prefer(
+      pool,
+      (candidate) => candidate.rateAmount <= constraints.totalBudget * MAX_SITE_SHARE
+    );
     if (selected.length >= Math.max(1, minLocations - 1)) {
-      const keepChoice = pool.filter(
-        (candidate) => leftover - candidate.rateAmount >= leftoverFloor
-      );
-      if (keepChoice.length > 0) pool = keepChoice;
+      pool = prefer(pool, (candidate) => leftover - candidate.rateAmount >= LEFTOVER_FLOOR);
     }
 
     pool.sort((a, b) => packScore(b, usedRoads, usedBuckets) - packScore(a, usedRoads, usedBuckets));
@@ -219,7 +238,10 @@ export function optimizeMediaPlan(
     minSkyarcMix
   );
 
-  const items = balanced.map((candidate, index) => ({
+  const ranked = [...balanced].sort(
+    (a, b) => b.score - a.score || qualityOf(b) - qualityOf(a)
+  );
+  const items = ranked.map((candidate, index) => ({
     inventoryId: candidate.inventoryId,
     locationId: candidate.locationId,
     budgetAllocated: Math.max(0, candidate.rateAmount),

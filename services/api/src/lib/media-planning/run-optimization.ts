@@ -262,9 +262,12 @@ export async function getMediaPlanPlanningPreview(prisma: PrismaClient, campaign
 
   const cityBookableCounts = geoTokens.map((city) => {
     const token = city.trim().toLowerCase();
+    // A token may be a city or a corridor, so match the road and site name too.
     const bookable = eligible.filter((inv) => {
-      const c = (inv.screen.location.city ?? "").trim().toLowerCase();
-      return c === token || c.includes(token) || token.includes(c);
+      const { city: siteCity, road, name } = inv.screen.location;
+      const c = (siteCity ?? "").trim().toLowerCase();
+      if (c && (c.includes(token) || token.includes(c))) return true;
+      return `${name} ${road ?? ""}`.toLowerCase().includes(token);
     }).length;
     return { city, bookable };
   });
