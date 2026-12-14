@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canRespondAsSiteOwner,
   canViewCampaign,
   clientCampaignWhere,
   redactBriefForSiteOwner,
@@ -84,5 +85,14 @@ describe("redactBriefForSiteOwner", () => {
         structuredRequirementsJson: { budget: 500000, objective: "Launch", constraints: ["x"] },
       })
     ).toEqual({ sourceText: "", structuredRequirementsJson: { objective: "Launch" } });
+  });
+});
+
+describe("canRespondAsSiteOwner", () => {
+  it("lets media owners and Skyarc staff confirm their own sites, not brands", () => {
+    expect(canRespondAsSiteOwner({ id: "v", role: "VENDOR", organizationId: "o" } as never)).toBe(true);
+    expect(canRespondAsSiteOwner(planner as never)).toBe(true);
+    expect(canRespondAsSiteOwner(client as never)).toBe(false);
+    expect(canRespondAsSiteOwner({ ...planner, organizationId: null } as never)).toBe(false);
   });
 });

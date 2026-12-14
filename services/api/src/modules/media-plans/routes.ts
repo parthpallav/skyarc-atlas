@@ -33,6 +33,7 @@ import {
 import { holdNote } from "../../lib/media-planning/pdf-content.js";
 import { holdMinutesForPlan } from "../../lib/media-planning/hold-policy.js";
 import {
+  canRespondAsSiteOwner,
   canViewCampaign,
   clientCampaignWhere,
   redactBriefForSiteOwner,
@@ -68,7 +69,6 @@ import {
   canApproveMediaPlan,
   canMarkCampaignReadyForSiteRequests,
   canSendSiteRequestsToOwners,
-  canRespondToSiteRequest,
   canViewClientPricing,
   deriveSkyarcMarginPercent,
   effectiveSlotCapacity,
@@ -1348,6 +1348,10 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
         throw forbidden();
       }
 
+      // Lines the signed-in organisation owns and can therefore confirm.
+      const respondableItems = canRespondAsSiteOwner(request.user)
+        ? plan.items.filter((item) => item.inventory.screen.location.organizationId === orgId)
+        : [];
       const isSiteRequest =
         isSiteRequestBrief(campaignMeta.brief?.structuredRequirementsJson) ||
         plan.status === "DRAFT";
@@ -1368,20 +1372,16 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
           (plan.status === "DRAFT" || plan.status === "PROPOSED"),
         canRespond:
           !campaignPlanningLockedForApi(
-              (serialized as { campaign?: { lifecycleStatus?: string } }).campaign
-                ?.lifecycleStatus
-            ) &&
-            canRespondToSiteRequest(request.user) &&
-            ownedItemCount > 0 &&
-            (plan.status === "DRAFT" ||
-              (plan.status === "APPROVED" &&
-                plan.items.some(
-                  (item) =>
-                    item.inventory.screen.location.organizationId === orgId &&
-                    ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") ===
-                      "PENDING"
-                ))),
-        ownedItemCount,
+            (serialized as { campaign?: { lifecycleStatus?: string } }).campaign?.lifecycleStatus
+          ) &&
+          respondableItems.length > 0 &&
+          (plan.status === "DRAFT" ||
+            (plan.status === "APPROVED" &&
+              respondableItems.some(
+                (item) =>
+                  ((item as { approvalStatus?: string }).approvalStatus ?? "PENDING") === "PENDING"
+              ))),
+        ownedItemCount: respondableItems.length,
         pricingVisible:
           !isVendorUser(request.user) || plan.status === "APPROVED",
       });
@@ -1876,7 +1876,7 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
     "/campaigns/:campaignId/media-plans/:planId/respond",
     { preHandler: [fastify.authenticate] },
     async (request) => {
-      if (!canRespondToSiteRequest(request.user)) throw forbidden();
+      if (!canRespondAsSiteOwner(request.user)) throw forbidden();
       const campaignId = uuidSchema.parse((request.params as { campaignId: string }).campaignId);
       const planId = uuidSchema.parse((request.params as { planId: string }).planId);
       const body = respondSiteRequestBodySchema.parse(request.body);

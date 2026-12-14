@@ -388,7 +388,7 @@ function drawSummary(
     ["Duration", durationDays != null ? `${durationDays} days` : "—"],
     [
       "Generated on",
-      `${formatProposalDateLong(input.generatedAt)}, ${stamp.split(" | ")[1] ?? ""}`,
+      stamp,
     ],
   ];
 
@@ -864,7 +864,8 @@ export async function buildMediaPlanPdf(input: MediaPlanPdfInput): Promise<Buffe
     doc.on("error", reject);
 
     const fonts = registerFonts(doc);
-    const stamp = formatProposalTimestamp(input.generatedAt);
+    const time = formatProposalTimestamp(input.generatedAt).split(" | ")[1] ?? "";
+    const stamp = `${formatProposalDateLong(input.generatedAt)}, ${time}`;
 
     drawCover(doc, fonts, input, stamp);
 

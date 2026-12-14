@@ -1,4 +1,9 @@
-import { isClientUser, type AuthUser } from "@skyarc/shared";
+import {
+  canRespondToSiteRequest,
+  isClientUser,
+  isInternalUser,
+  type AuthUser,
+} from "@skyarc/shared";
 
 export type CampaignOwnership = {
   createdByUserId?: string | null;
@@ -73,4 +78,13 @@ export function redactBriefForSiteOwner<
       : {};
   const { budget: _budget, constraints: _constraints, ...safe } = source;
   return { ...brief, sourceText: "", structuredRequirementsJson: safe };
+}
+
+/**
+ * Media owners confirm their own sites. Skyarc staff do the same for Skyarc's
+ * sites; the route limits everyone to lines owned by their organisation.
+ */
+export function canRespondAsSiteOwner(user: AuthUser): boolean {
+  if (!user.organizationId) return false;
+  return canRespondToSiteRequest(user) || isInternalUser(user);
 }
