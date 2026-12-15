@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import { NavigationProgress } from "./navigation-progress";
 import { SidebarNav } from "./sidebar";
 import { SkyarcLogo } from "./skyarc-logo";
 import { MobileBottomNav } from "./mobile-bottom-nav";
@@ -38,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen min-h-[100dvh] bg-skyarc-surface">
+      <NavigationProgress />
       {/* Desktop sidebar */}
       <aside
         className={cn(
