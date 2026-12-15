@@ -105,7 +105,12 @@ export class ApiClient {
       }
     }
 
-    const body = (await response.json()) as ApiResponse<T> | ApiErrorBody;
+    const body = (await response.json().catch(() => null)) as ApiResponse<T> | ApiErrorBody | null;
+    if (!body) {
+      throw new Error(
+        response.ok ? "The server sent an unreadable answer." : "The server is busy. Please try again in a moment."
+      );
+    }
     if (!response.ok) {
       const err = body as ApiErrorBody;
       throw new Error(err.error?.message ?? "API request failed");
