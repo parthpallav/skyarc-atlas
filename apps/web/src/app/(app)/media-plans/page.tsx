@@ -281,7 +281,7 @@ export default function MediaPlansPage() {
                 key={plan.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} className="flex flex-1 flex-col">
+                <Link href={href} prefetch={false} className="flex flex-1 flex-col">
                   <SiteStrip sites={plan.previewSites ?? []} total={siteCount} />
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">

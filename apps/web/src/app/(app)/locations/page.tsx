@@ -291,9 +291,9 @@ export default function LocationsPage() {
         },
         isVendor ? scope : undefined
       ),
-    retry: 2,
-    refetchInterval: 30_000,
-    staleTime: 10_000,
+    // The whole catalogue is large; live status refreshes every two minutes.
+    refetchInterval: 120_000,
+    staleTime: 60_000,
   });
 
   const canBulkApply = isVendor && !isReadOnly && scope === "mine";
@@ -436,8 +436,8 @@ export default function LocationsPage() {
       }
     },
     enabled: pageIds.length > 0,
-    refetchInterval: 12_000,
-    staleTime: 8_000,
+    refetchInterval: 30_000,
+    staleTime: 20_000,
     retry: false,
   });
 

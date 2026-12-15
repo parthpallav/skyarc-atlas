@@ -1,3 +1,5 @@
+import { fetchWithRetry } from "@/lib/fetch-with-retry";
+import { apiCacheControl } from "@/lib/api-cache-control";
 import { resolveApiProxyTarget } from "@/lib/api-proxy-target";
 
 export const runtime = "nodejs";
@@ -46,13 +48,27 @@ async function proxy(request: Request, pathSegments: string[]): Promise<Response
     init.body = await request.arrayBuffer();
   }
 
-  const upstream = await fetch(upstreamUrl, init);
+  let upstream: Response;
+  try {
+    upstream = await fetchWithRetry(upstreamUrl, init);
+  } catch (err) {
+    console.error("API proxy could not reach the server", upstreamUrl.split("?")[0], err);
+    return Response.json(
+      { error: { message: "The server is busy. Please try again in a moment." } },
+      { status: 502, headers: { "cache-control": "no-store" } }
+    );
+  }
   const outHeaders = new Headers();
   upstream.headers.forEach((value, key) => {
     if (!HOP_BY_HOP.has(key.toLowerCase())) {
       outHeaders.set(key, value);
     }
   });
+
+  outHeaders.set(
+    "cache-control",
+    apiCacheControl(request.method, upstream.headers.get("cache-control"))
+  );
 
   return new Response(upstream.body, {
     status: upstream.status,

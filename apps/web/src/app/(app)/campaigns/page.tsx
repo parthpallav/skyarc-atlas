@@ -154,7 +154,6 @@ export default function CampaignsPage() {
         (c) => !c.isSiteRequest || c.lifecycleStatus === "ACTIVE"
       );
     },
-    retry: 2,
     enabled: !isVendor,
   });
 
@@ -375,7 +374,7 @@ export default function CampaignsPage() {
                 key={campaign.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} className="flex flex-1 flex-col">
+                <Link href={href} prefetch={false} className="flex flex-1 flex-col">
                   <SiteStrip
                     sites={campaign.latestPlan?.previewSites ?? []}
                     total={campaign.latestPlan?.siteCount ?? 0}

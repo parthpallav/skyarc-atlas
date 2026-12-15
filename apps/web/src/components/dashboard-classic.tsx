@@ -112,6 +112,7 @@ export function DashboardClassic() {
   const locationsQuery = useQuery({
     queryKey: ["locations-map"],
     queryFn: () => listAllLocations<DashboardLocation>(),
+    staleTime: 5 * 60_000,
     retry: 2,
     retryDelay: 1000,
   });

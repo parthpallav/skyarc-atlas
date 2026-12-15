@@ -21,7 +21,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
               ) {
                 return false;
               }
-              return failureCount < 2;
+              return failureCount < 3;
             },
           },
         },
