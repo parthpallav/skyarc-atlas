@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Search, X, Clock3 } from "lucide-react";
+import { OpenLink } from "@/components/open-link";
 import { BudgetFigure } from "@/components/budget-figure";
 import { SiteStrip, type PreviewSite } from "@/components/site-strip";
 import { Fact } from "@/components/fact";
@@ -94,6 +95,7 @@ export default function MediaPlansPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [listFilter, setListFilter] = useState<ListFilter>("ALL");
 
+  const queryClient = useQueryClient();
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["media-plans", searchTerm],
     queryFn: async () => {
@@ -281,7 +283,18 @@ export default function MediaPlansPage() {
                 key={plan.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} prefetch={false} className="flex flex-1 flex-col">
+                <OpenLink
+                  href={href}
+                  className="flex flex-1 flex-col"
+                  onWarm={() =>
+                    void queryClient.prefetchQuery({
+                      queryKey: ["media-plan", plan.campaignId, plan.id],
+                      queryFn: async () =>
+                        (await createWebApiClient().getMediaPlan(plan.campaignId, plan.id)).data,
+                      staleTime: 30_000,
+                    })
+                  }
+                >
                   <SiteStrip sites={plan.previewSites ?? []} total={siteCount} />
                   <div className="flex flex-1 flex-col p-4 sm:p-5">
                   <div className="flex items-start justify-between gap-2">
@@ -322,7 +335,7 @@ export default function MediaPlansPage() {
                     ) : null}
                   </div>
                   </div>
-                </Link>
+                </OpenLink>
               </article>
             );
           })}

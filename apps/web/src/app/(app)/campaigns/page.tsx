@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, CalendarDays, MapPin, Megaphone, Pencil, Plus, Search, Trash2, X, Target } from "lucide-react";
+import { OpenLink } from "@/components/open-link";
 import { BudgetFigure } from "@/components/budget-figure";
 import { SiteStrip, type PreviewSite } from "@/components/site-strip";
 import { Fact } from "@/components/fact";
@@ -374,7 +375,17 @@ export default function CampaignsPage() {
                 key={campaign.id}
                 className="card-surface group flex flex-col overflow-hidden transition-all hover:border-primary/35 hover:shadow-md"
               >
-                <Link href={href} prefetch={false} className="flex flex-1 flex-col">
+                <OpenLink
+                  href={href}
+                  className="flex flex-1 flex-col"
+                  onWarm={() =>
+                    void queryClient.prefetchQuery({
+                      queryKey: ["campaign", campaign.id],
+                      queryFn: async () => (await createWebApiClient().getCampaign(campaign.id)).data,
+                      staleTime: 30_000,
+                    })
+                  }
+                >
                   <SiteStrip
                     sites={campaign.latestPlan?.previewSites ?? []}
                     total={campaign.latestPlan?.siteCount ?? 0}
@@ -428,7 +439,7 @@ export default function CampaignsPage() {
                     </p>
                   ) : null}
                   </div>
-                </Link>
+                </OpenLink>
 
                 {canEdit ? (
                   <div className="flex items-center justify-end gap-1 border-t border-violet-50 px-3 py-2">
