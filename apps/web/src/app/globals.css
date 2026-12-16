@@ -451,3 +451,10 @@ body {
     transform: translateY(100%);
   }
 }
+
+/* City 3D: site pins */
+.city3d-pin { width: 22px; height: 30px; border: 0; padding: 0; cursor: pointer; background: transparent; position: relative; }
+.city3d-pin::before { content: ""; position: absolute; left: 3px; top: 0; width: 16px; height: 16px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--skyarc-lamp, #ffb020); border: 2px solid #17102b; box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); transition: transform 0.2s; }
+.city3d-pin::after { content: ""; position: absolute; left: 8px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: #17102b; }
+.city3d-pin.is-focus::before { transform: rotate(-45deg) scale(1.35); }
+.city3d-pin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

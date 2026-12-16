@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Box,
   Building2,
   CalendarCheck2,
   LayoutDashboard,
@@ -56,6 +57,7 @@ export function getNavLinks(user: StoredUser | null): NavLink[] {
   }
 
   links.push({ href: "/map", label: "Map", icon: Map });
+  links.push({ href: "/city-3d", label: "City 3D", icon: Box });
 
   if (canAccessAdmin(authUser)) {
     links.push({ href: "/admin/organizations", label: "Organizations", icon: Users });
