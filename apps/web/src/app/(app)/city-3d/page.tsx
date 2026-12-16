@@ -16,6 +16,9 @@ interface SiteRow {
   longitude: number | null;
 }
 
+// The Rajkot data covers this box. Sites in other cities would be off the map.
+const RAJKOT_AREA = { south: 22.255, north: 22.345, west: 70.72, east: 70.865 };
+
 const hasPoint = (row: SiteRow): row is SiteRow & { latitude: number; longitude: number } =>
   Number.isFinite(row.latitude) && Number.isFinite(row.longitude);
 
@@ -27,7 +30,15 @@ export default function City3dPage() {
     staleTime: 5 * 60_000,
   });
   const sites: CitySite[] = useMemo(
-    () => (data ?? []).filter(hasPoint).map((r) => ({ id: r.id, name: r.name, latitude: r.latitude, longitude: r.longitude })),
+    () =>
+      (data ?? [])
+        .filter(hasPoint)
+        .filter(
+          (r) =>
+            r.latitude >= RAJKOT_AREA.south && r.latitude <= RAJKOT_AREA.north &&
+            r.longitude >= RAJKOT_AREA.west && r.longitude <= RAJKOT_AREA.east,
+        )
+        .map((r) => ({ id: r.id, name: r.name, latitude: r.latitude, longitude: r.longitude })),
     [data],
   );
   const focused = sites.find((s) => s.id === focusId);
@@ -55,7 +66,7 @@ export default function City3dPage() {
                 </button>
               </li>
             ))}
-            {!sites.length ? <li className="px-2 py-3 text-sm text-slate-500">No sites with a map position yet.</li> : null}
+            {!sites.length ? <li className="px-2 py-3 text-sm text-slate-500">No Rajkot sites with a map position yet.</li> : null}
           </ul>
           {focused ? (
             <Link href={`/locations/${focused.id}`} className="mt-2 rounded-lg bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground">

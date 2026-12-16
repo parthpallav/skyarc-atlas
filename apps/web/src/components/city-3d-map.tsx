@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { atlasStreetMapStyle } from "@/lib/map-style";
+import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import { cn } from "@/lib/utils";
 
 export interface CitySite {
@@ -15,6 +15,30 @@ export interface CitySite {
 
 export const CITY_3D_START = { center: [70.7964, 22.2984] as [number, number], zoom: 14.2, pitch: 58, bearing: -18 };
 const BUILDINGS_URL = "/city3d/rajkot-buildings.json";
+const LAYOUT_URL = "/city3d/rajkot-layout.json";
+
+// A flat ground. Roads, water, parks and buildings all come from the same Rajkot data,
+// so they line up with each other.
+const GROUND_STYLE: StyleSpecification = {
+  version: 8,
+  glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+  sources: {},
+  layers: [{ id: "ground", type: "background", paint: { "background-color": "#ece8df" } }],
+};
+
+/** Road width in metres to pixels: about 72,430 / 2^zoom metres per pixel at Rajkot's latitude. */
+const roadPx = (extraMetres = 0): ExpressionSpecification => [
+  "interpolate", ["exponential", 2], ["zoom"],
+  10, ["*", ["+", ["get", "w"], extraMetres], 0.01414],
+  20, ["*", ["+", ["get", "w"], extraMetres], 14.48],
+];
+
+const ROAD_COLOR: ExpressionSpecification = [
+  "match", ["get", "t"],
+  ["trunk", "trunk_link", "primary", "primary_link"], "#5f5b72",
+  ["secondary", "secondary_link", "tertiary", "tertiary_link"], "#797590",
+  "#9b97ad",
+];
 
 /**
  * Rajkot in 3D: every building raised to its estimated height, with our sites on top.
@@ -53,7 +77,7 @@ export function City3dMap({
         : CITY_3D_START;
     const map = new maplibregl.Map({
       container: container.current,
-      style: atlasStreetMapStyle,
+      style: GROUND_STYLE,
       ...start,
       maxPitch: 75,
       attributionControl: false,
@@ -65,8 +89,18 @@ export function City3dMap({
     mapRef.current = map;
 
     map.on("load", () => {
-      map.setPaintProperty("osm-tiles", "raster-saturation", -0.85);
-      map.setPaintProperty("osm-tiles", "raster-brightness-max", 0.78);
+      map.addSource("layout", { type: "geojson", data: LAYOUT_URL, tolerance: 0.4 });
+      const only = (layer: string): ExpressionSpecification => ["==", ["get", "layer"], layer];
+      const road = (bridge: 0 | 1): ExpressionSpecification => ["all", only("road"), ["==", ["get", "b"], bridge]];
+      map.addLayer({ id: "parks", type: "fill", source: "layout", filter: only("park"), paint: { "fill-color": "#cfe3bd" } });
+      map.addLayer({ id: "water", type: "fill", source: "layout", filter: only("water"), paint: { "fill-color": "#a9cde8" } });
+      map.addLayer({ id: "rivers", type: "line", source: "layout", filter: only("river"), paint: { "line-color": "#a9cde8", "line-width": roadPx(6) } });
+      map.addLayer({ id: "rails", type: "line", source: "layout", filter: only("rail"), paint: { "line-color": "#9c978c", "line-width": 1.4, "line-dasharray": [3, 2] } });
+      for (const [bridge, tint] of [[0, "#4b475c"], [1, "#2f2c3d"]] as const) {
+        const f = road(bridge);
+        map.addLayer({ id: `road-casing-${bridge}`, type: "line", source: "layout", filter: f, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": tint, "line-width": roadPx(1.6) } });
+        map.addLayer({ id: `road-${bridge}`, type: "line", source: "layout", filter: f, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROAD_COLOR, "line-width": roadPx() } });
+      }
       map.addSource("buildings", { type: "geojson", data: BUILDINGS_URL, tolerance: 0.6 });
       map.addLayer({
         id: "buildings-3d",
@@ -85,6 +119,15 @@ export function City3dMap({
             ["interpolate", ["linear"], ["get", "h"], 3, "#cdbdf2", 12, "#a58be0", 30, "#7a55cf", 70, "#4a2a9c"],
           ],
         },
+      });
+      map.addLayer({
+        id: "road-names",
+        type: "symbol",
+        source: "layout",
+        minzoom: 14.5,
+        filter: ["all", only("road"), ["has", "n"], ["in", ["get", "t"], ["literal", ["trunk", "primary", "secondary"]]]],
+        layout: { "symbol-placement": "line", "text-field": ["get", "n"], "text-size": 12, "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"], "text-letter-spacing": 0.02 },
+        paint: { "text-color": "#ffffff", "text-halo-color": "#3a3450", "text-halo-width": 1.6 },
       });
       map.on("sourcedata", (event) => {
         if (event.sourceId === "buildings" && map.isSourceLoaded("buildings")) {

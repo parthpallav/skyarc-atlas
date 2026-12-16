@@ -6,7 +6,7 @@ from OpenStreetMap and Overture, heights from 3D-GloBFP). Rows are
 [height_m, kind, x1, z1, x2, z2, ...] in metres from a centre point, x east and
 z south. Height 0 means unknown.
 
-Usage: build-city3d-buildings.py <overture.json> <out.json>
+Usage: build-city3d-buildings.py <overture.json> <buildings-out.json> [<rajkot.json> <layout-out.json>]
 """
 import json
 import math
@@ -42,9 +42,53 @@ def convert(rows):
     return {"type": "FeatureCollection", "features": features}
 
 
+# Width in metres where the data has none (it measured 7,979 of 15,080 roads).
+DEFAULT_ROAD_WIDTH_M = {
+    "trunk": 14.0, "trunk_link": 7.0, "primary": 12.0, "primary_link": 6.0, "secondary": 10.0,
+    "secondary_link": 6.0, "tertiary": 8.0, "tertiary_link": 5.0, "unclassified": 6.0,
+    "residential": 5.0, "living_street": 4.0, "service": 3.5,
+}
+
+
+def _line(pts):
+    return {"type": "LineString", "coordinates": [to_lon_lat(x, z) for x, z in pts]}
+
+
+def _polygon(pts):
+    ring = [to_lon_lat(x, z) for x, z in pts]
+    if ring[0] != ring[-1]:
+        ring.append(ring[0])
+    return {"type": "Polygon", "coordinates": [ring]}
+
+
+def convert_layout(osm):
+    """Roads, rails, rivers, water and parks as one GeoJSON, same layout as the source city."""
+    features = []
+    for road in osm["roads"]:
+        kind = road["type"]
+        props = {"layer": "road", "t": kind, "w": road.get("w") or DEFAULT_ROAD_WIDTH_M.get(kind, 5.0), "b": 1 if road.get("bridge") else 0}
+        if road.get("name"):
+            props["n"] = road["name"]
+        features.append({"type": "Feature", "properties": props, "geometry": _line(road["pts"])})
+    for rail in osm["rails"]:
+        features.append({"type": "Feature", "properties": {"layer": "rail"}, "geometry": _line(rail["pts"])})
+    for river in osm["rivers"]:
+        features.append({"type": "Feature", "properties": {"layer": "river"}, "geometry": _line(river)})
+    for ring in osm["water"]:
+        features.append({"type": "Feature", "properties": {"layer": "water"}, "geometry": _polygon(ring)})
+    for ring in osm["parks"]:
+        features.append({"type": "Feature", "properties": {"layer": "park"}, "geometry": _polygon(ring)})
+    return {"type": "FeatureCollection", "features": features}
+
+
 if __name__ == "__main__":
+    # Usage: build-city3d-buildings.py <overture.json> <buildings-out.json> [<rajkot.json> <layout-out.json>]
     src = json.load(open(sys.argv[1]))
     out = convert(src["buildings"])
     json.dump(out, open(sys.argv[2], "w"), separators=(",", ":"))
     known = sum(f["properties"]["k"] for f in out["features"])
     print(f"{len(out['features'])} buildings, {known} with a known height")
+    if len(sys.argv) >= 5:
+        layout = convert_layout(json.load(open(sys.argv[3])))
+        json.dump(layout, open(sys.argv[4], "w"), separators=(",", ":"))
+        print(f"{len(layout['features'])} layout features (roads, rails, water, parks)")
