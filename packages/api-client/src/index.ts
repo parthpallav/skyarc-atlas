@@ -616,6 +616,13 @@ export class ApiClient {
     );
   }
 
+  removeMediaPlanItem(campaignId: string, planId: string, itemId: string) {
+    return this.request<unknown>(
+      `/campaigns/${campaignId}/media-plans/${planId}/items/${itemId}`,
+      { method: "DELETE" }
+    );
+  }
+
   addMediaPlanItem(campaignId: string, planId: string, inventoryId: string) {
     return this.request<unknown>(`/campaigns/${campaignId}/media-plans/${planId}/items`, {
       method: "POST",

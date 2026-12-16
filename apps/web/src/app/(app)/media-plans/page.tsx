@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Search, X, Clock3 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Pencil, Search, Trash2, X, Clock3 } from "lucide-react";
+import { ConfirmModal } from "@/components/confirm-modal";
 import { OpenLink } from "@/components/open-link";
 import { BudgetFigure } from "@/components/budget-figure";
 import { SiteStrip, type PreviewSite } from "@/components/site-strip";
@@ -96,6 +97,17 @@ export default function MediaPlansPage() {
   const [listFilter, setListFilter] = useState<ListFilter>("ALL");
 
   const queryClient = useQueryClient();
+  const [deleteTarget, setDeleteTarget] = useState<{ campaignId: string; id: string; name: string } | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: async (target: { campaignId: string; id: string }) => {
+      const client = createWebApiClient();
+      return client.deleteMediaPlan(target.campaignId, target.id);
+    },
+    onSuccess: async () => {
+      setDeleteTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ["media-plans"] });
+    },
+  });
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["media-plans", searchTerm],
     queryFn: async () => {
@@ -336,11 +348,47 @@ export default function MediaPlansPage() {
                   </div>
                   </div>
                 </OpenLink>
+
+                {!isVendor && !isClient ? (
+                  <div className="flex items-center justify-end gap-1 border-t border-violet-50 px-3 py-2">
+                    <Link
+                      href={href}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-violet-50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                      Change sites
+                    </Link>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => setDeleteTarget({ campaignId: plan.campaignId, id: plan.id, name: plan.name })}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                      Delete
+                    </button>
+                  </div>
+                ) : null}
               </article>
             );
           })}
         </div>
       ) : null}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete media plan"
+        description={deleteTarget ? `Delete "${deleteTarget.name}"? This cannot be undone.` : undefined}
+        confirmLabel="Delete plan"
+        danger
+        busy={deleteMutation.isPending}
+        onClose={() => {
+          if (!deleteMutation.isPending) setDeleteTarget(null);
+        }}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget);
+        }}
+      />
     </div>
   );
 }

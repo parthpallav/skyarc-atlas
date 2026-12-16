@@ -2160,6 +2160,45 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
     }
   );
 
+  fastify.delete(
+    "/campaigns/:campaignId/media-plans/:planId/items/:itemId",
+    { preHandler: [fastify.authenticate] },
+    async (request) => {
+      if (!canWriteCampaigns(request.user)) throw forbidden();
+      if (isVendorUser(request.user)) throw forbidden();
+      const params = request.params as { campaignId: string; planId: string; itemId: string };
+      const campaignId = uuidSchema.parse(params.campaignId);
+      const planId = uuidSchema.parse(params.planId);
+      const itemId = uuidSchema.parse(params.itemId);
+
+      const plan = await prisma.mediaPlan.findFirst({
+        where: { id: planId, campaignId },
+        include: { campaign: true, items: true },
+      });
+      if (!plan) throw notFound("Media plan not found");
+      if (!canMutateCampaign(request.user, plan.campaign)) throw forbidden();
+      assertCampaignPlanningEditable(plan.campaign);
+
+      const item = plan.items.find((row) => row.id === itemId);
+      if (!item) throw notFound("Plan item not found");
+      if (plan.items.length <= 1) {
+        throw validationError("A plan needs at least one site. Delete the plan instead.");
+      }
+
+      await prisma.mediaPlanItem.delete({ where: { id: itemId } });
+      if (planHoldsInventory(plan.status)) {
+        await releaseInventoryForCampaign(prisma, campaignId, [item.inventoryId]);
+      }
+
+      const refreshed = await prisma.mediaPlan.findFirst({
+        where: { id: planId, campaignId },
+        include: mediaPlanInclude,
+      });
+      if (!refreshed) throw notFound("Media plan not found");
+      return success(await serializeWithCovers(refreshed, request.user));
+    }
+  );
+
   fastify.post(
     "/campaigns/:campaignId/media-plans/:planId/items",
     { preHandler: [fastify.authenticate] },
