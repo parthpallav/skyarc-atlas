@@ -12,7 +12,7 @@ function Hold({ input, field, value, label, children }) {
   )
 }
 
-export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, compassRef, walkInput }) {
+export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, compassRef, walkInput, walkNameRef }) {
   useEffect(() => {
     if (!walk) return
     const esc = (e) => e.key === 'Escape' && onWalk(false)
@@ -23,7 +23,8 @@ export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, c
   if (walk) {
     return (
       <>
-        <div className="walk-hint" role="status">Drag to look around · W A S D or arrows to walk · Shift to hurry · Esc to leave</div>
+        <div className="walk-road" aria-live="polite"><span ref={walkNameRef} /></div>
+        <div className="walk-hint" role="status">Click any road to go there · drag to look · W A S D to walk · Esc to leave</div>
         <div className="view-buttons walk" role="group" aria-label="Walk controls">
           <button type="button" className="exit" onClick={() => onWalk(false)} aria-label="Leave walk through"><X size={16} /> Exit walk</button>
           <div className="pad">

@@ -817,6 +817,7 @@ export function buildCity(data) {
   // ---------- roads
   const minor = buf(), major = buf(), foot = buf(), marks = buf(), median = buf(), overlay = buf()
   const majorRoads = []
+  const walkNet = [] // ground-level roads for walk through
   const white = new THREE.Color('#e9e7e1'), yellow = new THREE.Color('#e0b53a')
   const paver = new THREE.Color('#a8a196'), divider = new THREE.Color('#c9c4ba')
   const trees = []
@@ -840,6 +841,7 @@ export function buildCity(data) {
     if (len < 1) continue
     roadGrid.add(r.pts, w / 2)
     const h = elev.get(ri) // per-vertex height above ground, only for flyovers and their ramps
+    if (!h) walkNet.push({ pts: r.pts, half: w / 2, name: r.name || '', type: r.type })
     if (h) elevGrid.add(r.pts, w / 2 + 2.5), decks.push([r.pts, w, h, st.major ? Y.major : Y.minor])
     else groundGrid.add(r.pts, w / 2)
     const lift = (y) => (h ? Array.from(h, (v) => v + y) : y)
@@ -1162,6 +1164,7 @@ export function buildCity(data) {
     bbox: data.bbox,
     size: [sizeX, sizeZ],
     majorRoads,
+    walkNet,
     triToRoad,
     majorGeo: makeGeo(major),
     overlayGeo: makeGeo(overlay),

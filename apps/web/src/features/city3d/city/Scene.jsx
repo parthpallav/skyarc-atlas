@@ -17,6 +17,7 @@ import Satellite from './Satellite.jsx'
 import Sights, { Pin } from './Sights.jsx'
 import SiteMarkers from './SiteMarkers.jsx'
 import PlaceMarkers from './PlaceMarkers.jsx'
+import { buildWalkIndex } from './walkNet.js'
 import { Trees, SunLight, CameraRig, ViewCommands, WalkRig } from './Props.jsx'
 import { useReveal, Buildings, RoofTanks } from './Reveal.jsx'
 import { istNow } from '../traffic.js'
@@ -41,13 +42,16 @@ function sunFor(hour) {
   return { dir: dir.toArray(), el, night }
 }
 
-export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd, compassRef, walk, walkInput }) {
+export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd, compassRef, walk, walkInput, walkNameRef }) {
   const hour = useHour(timeMode)
   const sun = useMemo(() => sunFor(hour), [hour])
   const mood = traffic?.mood ?? 'moderate'
   const overlayRef = useRef()
   const { scene } = useThree()
   const reveal = useReveal(city)
+  const walkIndex = useMemo(() => (city.walkNet ? buildWalkIndex(city.walkNet) : null), [city.walkNet])
+  const mainIndex = useMemo(() => (city.walkNet ? buildWalkIndex(city.walkNet.filter((r) => r.half >= 6), 100) : null), [city.walkNet])
+  const namedIndex = useMemo(() => (city.walkNet ? buildWalkIndex(city.walkNet.filter((r) => r.name), 200) : null), [city.walkNet])
 
   const mats = useMemo(
     () => ({
@@ -171,7 +175,7 @@ export default function Scene({ city, traffic, onHover, activeSight, onSelectSig
       <PlaceMarkers center={city.center} places={places} accent={theme?.accent} activeId={activePlaceId} onSelect={onSelectPlace} />
       <CameraRig focus={focus} />
       <ViewCommands cmd={viewCmd} compassRef={compassRef} />
-      <WalkRig active={!!walk} input={walkInput} />
+      <WalkRig active={!!walk} input={walkInput} net={walkIndex} named={namedIndex} main={mainIndex} nameRef={walkNameRef} />
 
       <MapControls makeDefault maxPolarAngle={Math.PI / 2.15} minDistance={25} maxDistance={9000} screenSpacePanning={false} enableDamping dampingFactor={0.08} />
 

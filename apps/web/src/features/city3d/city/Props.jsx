@@ -1,6 +1,7 @@
 /* eslint-disable */
 // From github.com/maruakshay/rajkot (MIT, Akshay Maru). See ../NOTICE.md.
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { nearestOnNet, clampToCorridor, roadLabel } from './walkNet.js'
 import { Q } from '../quality.js'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -199,33 +200,60 @@ export function ViewCommands({ cmd, compassRef }) {
   return null
 }
 
-// Atlas: walk through. Stand at street level where the map is centred; drag to look,
-// W A S D / arrow keys or the on-screen pad to move, Esc to leave. `input` carries pad presses.
-export function WalkRig({ active, input }) {
-  const { camera, controls, gl } = useThree()
-  const st = useRef({ yaw: 0, pitch: 0, keys: new Set(), drag: null })
+// Atlas: walk through, Street-View style. You stand on the road nearest the map centre, facing
+// along it. Keys or the pad move you; you always stay on a road or its footpath (see walkNet.js).
+// Click a road in view to glide there. Drag to look. Esc leaves.
+const EYE = 1.7
+export function WalkRig({ active, input, net, named, main, nameRef }) {
+  const { camera, controls, gl, raycaster, pointer } = useThree()
+  const st = useRef({ yaw: 0, pitch: 0, keys: new Set(), drag: null, glide: null, lastName: null })
   useEffect(() => {
-    if (!active || !controls) return
+    if (!active || !controls || !net) return
     const s = st.current
     const saved = { pos: camera.position.clone(), target: controls.target.clone() }
-    const fwd = controls.target.clone().sub(camera.position)
-    s.yaw = Math.atan2(fwd.x, fwd.z)
+    const view = controls.target.clone().sub(camera.position)
+    view.y = 0
+    view.normalize()
+    // start on the nearest road, facing along it in the direction we were already looking
+    // prefer a proper road within 150 m over a lane that happens to be a few metres closer
+    const near = (main && nearestOnNet(main, controls.target.x, controls.target.z, 150)) || nearestOnNet(net, controls.target.x, controls.target.z, 600)
+    const start = near ?? { x: controls.target.x, z: controls.target.z, dx: view.x, dz: view.z, name: '' }
+    const sign = start.dx * view.x + start.dz * view.z >= 0 ? 1 : -1
+    s.yaw = Math.atan2(start.dx * sign, start.dz * sign)
     s.pitch = 0
     s.keys.clear()
+    s.glide = null
+    s.lastName = null
     controls.enabled = false
-    camera.position.set(controls.target.x, 1.8, controls.target.z)
+    camera.position.set(start.x, EYE, start.z)
     const apply = () => camera.rotation.set(s.pitch, s.yaw + Math.PI, 0, 'YXZ')
     apply()
     const el = gl.domElement
-    const down = (e) => { s.drag = { x: e.clientX, y: e.clientY }; el.setPointerCapture?.(e.pointerId) }
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+    const hit = new THREE.Vector3()
+    const down = (e) => { s.drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; el.setPointerCapture?.(e.pointerId) }
     const move = (e) => {
       if (!s.drag) return
       s.yaw += (e.clientX - s.drag.x) * 0.004
       s.pitch = THREE.MathUtils.clamp(s.pitch + (e.clientY - s.drag.y) * 0.003, -1.2, 1.2)
-      s.drag = { x: e.clientX, y: e.clientY }
+      s.drag.x = e.clientX
+      s.drag.y = e.clientY
       apply()
     }
-    const up = () => { s.drag = null }
+    const up = (e) => {
+      const d = s.drag
+      s.drag = null
+      if (!d || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) return // it was a drag, not a click
+      // click: glide to the road point under the cursor
+      const r = el.getBoundingClientRect()
+      pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+      raycaster.setFromCamera(pointer, camera)
+      if (!raycaster.ray.intersectPlane(plane, hit)) return
+      const dest = clampToCorridor(net, hit.x, hit.z, 3)
+      if (dest && Math.hypot(dest.x - camera.position.x, dest.z - camera.position.z) > 2) {
+        s.glide = { t: 0, fx: camera.position.x, fz: camera.position.z, tx: dest.x, tz: dest.z, d: Math.hypot(dest.x - camera.position.x, dest.z - camera.position.z) }
+      }
+    }
     const kd = (e) => s.keys.add(e.key.toLowerCase())
     const ku = (e) => s.keys.delete(e.key.toLowerCase())
     el.addEventListener('pointerdown', down)
@@ -244,23 +272,46 @@ export function WalkRig({ active, input }) {
       camera.position.copy(saved.pos)
       controls.target.copy(saved.target)
       controls.update()
+      if (nameRef?.current) nameRef.current.textContent = ''
     }
-  }, [active, controls, camera, gl])
+  }, [active, controls, camera, gl, net, main, raycaster, pointer, nameRef])
   useFrame((_, dt) => {
-    if (!active) return
+    if (!active || !net) return
     const s = st.current
     const k = s.keys
     const pad = input?.current ?? { f: 0, s: 0, t: 0 }
     const f = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) + pad.f
     const side = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0) + pad.s
     const turn = (k.has('arrowleft') || k.has('q') ? 1 : 0) - (k.has('arrowright') || k.has('e') ? 1 : 0) + pad.t
-    const speed = (k.has('shift') ? 22 : 7) * dt
     s.yaw += turn * 1.4 * dt
-    const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
-    camera.position.x += (sin * f - cos * side) * speed
-    camera.position.z += (cos * f + sin * side) * speed
-    camera.position.y = 1.8
+    let x = camera.position.x, z = camera.position.z
+    if (s.glide) {
+      const g = s.glide
+      g.t = Math.min(1, g.t + (dt * 18) / Math.max(g.d, 18)) // about 18 m/s, never snappier than 1 s
+      const e = g.t < 0.5 ? 2 * g.t * g.t : 1 - (-2 * g.t + 2) ** 2 / 2
+      x = g.fx + (g.tx - g.fx) * e
+      z = g.fz + (g.tz - g.fz) * e
+      if (g.t >= 1) s.glide = null
+    } else if (f || side) {
+      const speed = (k.has('shift') ? 22 : 7) * dt
+      const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw)
+      const nx = x + (sin * f - cos * side) * speed
+      const nz = z + (cos * f + sin * side) * speed
+      const c = clampToCorridor(net, nx, nz, 3)
+      if (c) { x = c.x; z = c.z }
+    }
+    camera.position.set(x, EYE, z)
     camera.rotation.set(s.pitch, s.yaw + Math.PI, 0, 'YXZ')
+    if (nameRef?.current) {
+      const here = nearestOnNet(net, x, z, 40)
+      // most roads in the map data have no name: fall back to the closest named road
+      const close = here?.name ? null : named && nearestOnNet(named, x, z, 120)
+      const name = roadLabel(here, close)
+      if (name !== s.lastName) {
+        s.lastName = name
+        nameRef.current.textContent = name
+      }
+    }
   })
   return null
 }

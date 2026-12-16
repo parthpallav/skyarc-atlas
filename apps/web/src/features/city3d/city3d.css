@@ -161,3 +161,6 @@
 .rk3d .view-buttons.walk .pad { display: grid; grid-template-columns: repeat(3, 46px); gap: 6px; }
 .rk3d .view-buttons.walk .pad button { touch-action: none; }
 .rk3d .walk-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30; background: rgba(28,31,36,0.85); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; pointer-events: none; text-align: center; max-width: 90%; }
+.rk3d .walk-road { position: absolute; left: 14px; bottom: 44px; z-index: 30; pointer-events: none; }
+.rk3d .walk-road span:not(:empty) { display: inline-block; background: rgba(28,31,36,0.88); color: #fff; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 12px; }
+.rk3d canvas { cursor: grab; }

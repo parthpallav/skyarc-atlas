@@ -27,6 +27,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
   const [walk, setWalk] = useState(false)
   const compassRef = useRef(null)
   const walkInput = useRef({ f: 0, s: 0, t: 0 })
+  const walkNameRef = useRef(null)
   useEffect(() => { if (focus) setWalk(false) }, [focus])
   const sendView = (type) => setViewCmd({ type, key: Date.now() })
   const toggleTop = () => { sendView(topView ? 'tilt' : 'top'); setTopView((v) => !v) }
@@ -140,6 +141,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
               compassRef={compassRef}
               walk={walk}
               walkInput={walkInput}
+              walkNameRef={walkNameRef}
               timeMode={timeMode}
               showTraffic={showTraffic}
               showTransit={showTransit}
@@ -169,7 +171,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
         </div>
       )}
       {city && !city.loading && (
-        <MapButtons send={sendView} topView={topView} onToggleTop={toggleTop} walk={walk} onWalk={setWalk} compassRef={compassRef} walkInput={walkInput} />
+        <MapButtons send={sendView} topView={topView} onToggleTop={toggleTop} walk={walk} onWalk={setWalk} compassRef={compassRef} walkInput={walkInput} walkNameRef={walkNameRef} />
       )}
       {!hideOverlay && <Overlay
         city={city}
