@@ -44,9 +44,9 @@ def convert(rows):
 
 # Width in metres where the data has none (it measured 7,979 of 15,080 roads).
 DEFAULT_ROAD_WIDTH_M = {
-    "trunk": 14.0, "trunk_link": 7.0, "primary": 12.0, "primary_link": 6.0, "secondary": 10.0,
-    "secondary_link": 6.0, "tertiary": 8.0, "tertiary_link": 5.0, "unclassified": 6.0,
-    "residential": 5.0, "living_street": 4.0, "service": 3.5,
+    "motorway": 18.0, "trunk": 16.0, "primary": 14.0, "secondary": 11.0, "tertiary": 8.5,
+    "motorway_link": 8.0, "trunk_link": 8.0, "primary_link": 8.0, "secondary_link": 7.0,
+    "tertiary_link": 7.0, "unclassified": 6.0, "residential": 5.0, "living_street": 4.0, "service": 3.5,
 }
 
 

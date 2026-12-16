@@ -36,3 +36,10 @@ def test_layout_water_and_parks_are_closed_polygons():
     kinds = {f["properties"]["layer"]: f["geometry"] for f in out["features"]}
     assert kinds["water"]["type"] == "Polygon" and kinds["water"]["coordinates"][0][0] == kinds["water"]["coordinates"][0][-1]
     assert kinds["park"]["type"] == "Polygon" and kinds["river"]["type"] == "LineString"
+
+
+def test_default_widths_follow_road_type():
+    out = b.convert_layout({"roads": [{"type": "primary", "name": "", "pts": [[0, 0], [9, 0]]},
+                                      {"type": "tertiary", "name": "", "pts": [[0, 0], [9, 0]]}],
+                            "rails": [], "water": [], "rivers": [], "parks": []})
+    assert [f["properties"]["w"] for f in out["features"]] == [14.0, 8.5]

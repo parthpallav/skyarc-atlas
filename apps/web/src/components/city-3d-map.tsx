@@ -23,22 +23,26 @@ const GROUND_STYLE: StyleSpecification = {
   version: 8,
   glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
   sources: {},
-  layers: [{ id: "ground", type: "background", paint: { "background-color": "#ece8df" } }],
+  layers: [{ id: "ground", type: "background", paint: { "background-color": "#e6e0d3" } }],
 };
 
-/** Road width in metres to pixels: about 72,430 / 2^zoom metres per pixel at Rajkot's latitude. */
-const roadPx = (extraMetres = 0): ExpressionSpecification => [
+/**
+ * Road width in metres to pixels: about 72,430 / 2^zoom metres per pixel at Rajkot's latitude.
+ * The zoomed-out end has a floor, so small streets stay visible instead of vanishing.
+ */
+const roadPx = (extraMetres = 0, floorPx = 1.3): ExpressionSpecification => [
   "interpolate", ["exponential", 2], ["zoom"],
-  10, ["*", ["+", ["get", "w"], extraMetres], 0.01414],
+  10, ["max", floorPx, ["*", ["+", ["get", "w"], extraMetres], 0.01414]],
   20, ["*", ["+", ["get", "w"], extraMetres], 14.48],
 ];
 
-const ROAD_COLOR: ExpressionSpecification = [
-  "match", ["get", "t"],
-  ["trunk", "trunk_link", "primary", "primary_link"], "#5f5b72",
-  ["secondary", "secondary_link", "tertiary", "tertiary_link"], "#797590",
-  "#9b97ad",
-];
+const MAJOR_TYPES = ["trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link"];
+// Dark asphalt, with a paved footpath either side of the main roads.
+const ASPHALT_MAJOR = "#45474c";
+const ASPHALT_MINOR = "#5d5f66";
+const FOOTPATH = "#b9b2a6";
+
+const ROAD_COLOR: ExpressionSpecification = ["match", ["get", "t"], MAJOR_TYPES, ASPHALT_MAJOR, ASPHALT_MINOR];
 
 /**
  * Rajkot in 3D: every building raised to its estimated height, with our sites on top.
@@ -96,11 +100,21 @@ export function City3dMap({
       map.addLayer({ id: "water", type: "fill", source: "layout", filter: only("water"), paint: { "fill-color": "#a9cde8" } });
       map.addLayer({ id: "rivers", type: "line", source: "layout", filter: only("river"), paint: { "line-color": "#a9cde8", "line-width": roadPx(6) } });
       map.addLayer({ id: "rails", type: "line", source: "layout", filter: only("rail"), paint: { "line-color": "#9c978c", "line-width": 1.4, "line-dasharray": [3, 2] } });
-      for (const [bridge, tint] of [[0, "#4b475c"], [1, "#2f2c3d"]] as const) {
+      const major: ExpressionSpecification = ["in", ["get", "t"], ["literal", MAJOR_TYPES]];
+      // Paved footpath under the main roads (not under flyovers).
+      map.addLayer({ id: "footpaths", type: "line", source: "layout", filter: ["all", road(0), major], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": FOOTPATH, "line-width": roadPx(5, 0) } });
+      for (const [bridge, edge] of [[0, "#2b2c31"], [1, "#1f2025"]] as const) {
         const f = road(bridge);
-        map.addLayer({ id: `road-casing-${bridge}`, type: "line", source: "layout", filter: f, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": tint, "line-width": roadPx(1.6) } });
+        map.addLayer({ id: `road-casing-${bridge}`, type: "line", source: "layout", filter: f, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": edge, "line-width": roadPx(1.2, 2) } });
         map.addLayer({ id: `road-${bridge}`, type: "line", source: "layout", filter: f, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROAD_COLOR, "line-width": roadPx() } });
       }
+      // Lane dashes on roads wide enough for two lanes.
+      map.addLayer({
+        id: "lane-dashes", type: "line", source: "layout", minzoom: 15.5,
+        filter: ["all", only("road"), major, [">=", ["get", "w"], 8]],
+        layout: { "line-cap": "butt" },
+        paint: { "line-color": "#f1efe8", "line-width": ["interpolate", ["linear"], ["zoom"], 15.5, 0.4, 18, 1.4, 20, 3], "line-dasharray": [4, 4] },
+      });
       map.addSource("buildings", { type: "geojson", data: BUILDINGS_URL, tolerance: 0.6 });
       map.addLayer({
         id: "buildings-3d",
