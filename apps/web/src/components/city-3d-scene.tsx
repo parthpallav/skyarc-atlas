@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
+import type { City3dPlace, City3dTheme } from "@skyarc/shared";
 import "@/features/city3d/city3d.css";
 
 export interface CityScene3dSite {
@@ -17,6 +18,10 @@ interface CityScene3dProps {
   highlightIds: string[];
   activeSiteId: string | null;
   onSelectSite: (id: string) => void;
+  theme?: City3dTheme;
+  places?: City3dPlace[];
+  activePlaceId?: string | null;
+  onSelectPlace?: (id: string) => void;
   /** Hide Akshay's own panels (title card, Best of Rajkot, search). Credit stays in the page footer. */
   hideOverlay?: boolean;
 }

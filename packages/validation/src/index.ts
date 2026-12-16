@@ -742,3 +742,42 @@ export const orbitEventEnvelopeSchema = z.object({
   correlationId: uuidSchema.optional(),
   payload: z.record(z.unknown()),
 });
+
+// City 3D settings (admin). Strict: anything invalid is rejected, not quietly fixed.
+const city3dColourSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #1a2b3c");
+const city3dLogoSchema = z
+  .string()
+  .max(90_000, "Logo is too large")
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Logo must be a PNG, JPEG or WebP image");
+
+export const city3dPlaceSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "Use lowercase letters, numbers and dashes"),
+  name: z.string().trim().min(1).max(80),
+  nameLocal: z.string().trim().max(80).nullable().optional(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  highlight: z.boolean().default(false),
+  logo: city3dLogoSchema.nullable().optional(),
+});
+
+export const city3dConfigBodySchema = z
+  .object({
+    theme: z
+      .object({
+        ground: city3dColourSchema.nullable().optional(),
+        grass: city3dColourSchema.nullable().optional(),
+        water: city3dColourSchema.nullable().optional(),
+        roadMajor: city3dColourSchema.nullable().optional(),
+        roadMinor: city3dColourSchema.nullable().optional(),
+        footpath: city3dColourSchema.nullable().optional(),
+        buildings: city3dColourSchema.nullable().optional(),
+        accent: city3dColourSchema.optional(),
+        sky: z.enum(["auto", "day", "sunset", "night"]).optional(),
+      })
+      .optional(),
+    places: z.array(city3dPlaceSchema).max(60).optional(),
+  })
+  .refine((v) => new Set((v.places ?? []).map((p) => p.id)).size === (v.places ?? []).length, {
+    message: "Two places share the same id",
+    path: ["places"],
+  });

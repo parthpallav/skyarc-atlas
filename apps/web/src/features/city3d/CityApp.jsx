@@ -9,16 +9,22 @@ import { useTraffic } from './traffic.js'
 import { SIGHTS, sightPos } from './sights.js'
 import { Q, markStable } from './quality.js'
 
-export default function CityApp({ sites = [], highlightIds = [], activeSiteId = null, onSelectSite, hideOverlay = false }) {
+export default function CityApp({ sites = [], highlightIds = [], activeSiteId = null, onSelectSite, hideOverlay = false, theme, places = [], activePlaceId = null, onSelectPlace }) {
   const [error, setError] = useState(null)
   const [override, setOverride] = useState('live')
   const [timeMode, setTimeMode] = useState('now')
+  // Admin can fix the lighting; 'auto' follows the real clock.
+  useEffect(() => { if (theme?.sky) setTimeMode(theme.sky === 'auto' ? 'now' : theme.sky) }, [theme?.sky])
   const [showTraffic, setShowTraffic] = useState(true)
   const [showTransit, setShowTransit] = useState(true)
   const [showSatellite, setShowSatellite] = useState(!Q.lite) // phones: off until turned on
   const [hover, setHover] = useState(null)
   const [activeSight, setActiveSight] = useState(null)
   const [focus, setFocus] = useState(null)
+  const [viewCmd, setViewCmd] = useState(null)
+  const [topView, setTopView] = useState(false)
+  const sendView = (type) => setViewCmd({ type, key: Date.now() })
+  const toggleTop = () => { sendView(topView ? 'tilt' : 'top'); setTopView((v) => !v) }
   const [searchPin, setSearchPin] = useState(null)
 
   const [city, setCity] = useState(null)
@@ -62,6 +68,16 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
   }, [])
 
   const traffic = useTraffic(city, override)
+
+  // Fly to a named place when it is picked in the list or on the map.
+  useEffect(() => {
+    if (!city || !activePlaceId) return
+    const place = places.find((p) => p.id === activePlaceId)
+    if (!place) return
+    setActiveSight(null)
+    setFocus({ p: fromLatLon(city.center, place.latitude, place.longitude), zoom: 0.45, key: Date.now() })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePlaceId, city])
 
   // Fly to a site when it is picked in the Atlas site list or on the map.
   useEffect(() => {
@@ -111,6 +127,11 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
               highlightIds={highlightIds}
               activeSiteId={activeSiteId}
               onSelectSite={onSelectSite}
+              theme={theme}
+              places={places}
+              activePlaceId={activePlaceId}
+              onSelectPlace={onSelectPlace}
+              viewCmd={viewCmd}
               timeMode={timeMode}
               showTraffic={showTraffic}
               showTransit={showTransit}
@@ -136,6 +157,15 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
             }}
           >
             Reload a lighter city
+          </button>
+        </div>
+      )}
+      {city && !city.loading && (
+        <div className="view-buttons" role="group" aria-label="Map view controls">
+          <button type="button" onClick={() => sendView('in')} aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" onClick={() => sendView('out')} aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" className="wide" onClick={toggleTop} aria-pressed={topView} title={topView ? 'Back to the 3D view' : 'Look straight down, like a map'}>
+            {topView ? '3D view' : 'Map view'}
           </button>
         </div>
       )}

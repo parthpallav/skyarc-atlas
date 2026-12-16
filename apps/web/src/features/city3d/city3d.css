@@ -129,3 +129,22 @@
 }
 .rk3d .lost { position: absolute; inset: 0; z-index: 200; display: grid; place-content: center; gap: 12px; text-align: center; background: rgba(20, 24, 32, 0.85); color: #fff; font-size: 15px; padding: 24px; }
 .rk3d .lost button { border: 0; border-radius: 10px; padding: 12px 18px; background: #ff8a3d; color: #fff; font: inherit; font-weight: 700; }
+
+/* Named main places (admin) */
+.rk3d .place-tag { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; user-select: none; pointer-events: auto; }
+.rk3d .place-name { background: rgba(255,255,255,0.94); color: #1c1f24; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; box-shadow: 0 1px 5px rgba(0,0,0,0.25); display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.rk3d .place-name small { font-size: 10px; font-weight: 600; color: #555; }
+.rk3d .place-tag.hi .place-name { background: var(--accent); color: #fff; font-size: 13px; padding: 3px 10px; border-radius: 12px; }
+.rk3d .place-tag.hi .place-name small { color: rgba(255,255,255,0.85); }
+.rk3d .place-badge { width: 58px; height: 58px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); box-shadow: 0 3px 12px rgba(0,0,0,0.35), 0 0 0 4px rgba(255,255,255,0.35); display: grid; place-items: center; overflow: hidden; }
+.rk3d .place-badge img { width: 100%; height: 100%; object-fit: contain; padding: 6px; pointer-events: none; }
+.rk3d .place-badge b { font-size: 24px; color: var(--accent); }
+.rk3d .place-tag.active .place-badge { transform: scale(1.12); }
+
+/* Zoom and view buttons (Atlas) */
+.rk3d .view-buttons { position: absolute; right: 14px; bottom: 44px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.rk3d .view-buttons button { height: 42px; min-width: 42px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.95); color: #1c1f24; font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.28); padding: 0 12px; }
+.rk3d .view-buttons button.wide { font-size: 13px; letter-spacing: 0.01em; }
+.rk3d .view-buttons button:hover { background: #fff; }
+.rk3d .view-buttons button[aria-pressed="true"] { background: #6d28d9; color: #fff; }
+.rk3d .view-buttons button:focus-visible { outline: 3px solid #ffb020; outline-offset: 2px; }

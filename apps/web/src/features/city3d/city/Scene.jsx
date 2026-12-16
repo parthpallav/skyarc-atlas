@@ -7,7 +7,7 @@ import { EffectComposer, N8AO, Bloom, ToneMapping, SMAA, Vignette } from '@react
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import { congestionColor } from './geometry.js'
-import { U, buildingMaterial, groundMaterial, grassMaterial, asphaltMaterial, waterMaterial } from './materials.js'
+import { U, applyTheme, buildingMaterial, groundMaterial, grassMaterial, asphaltMaterial, waterMaterial } from './materials.js'
 import Vehicles from './Vehicles.jsx'
 import Birds from './Birds.jsx'
 import Pedestrians from './Pedestrians.jsx'
@@ -16,7 +16,8 @@ import BrtsBuses from './Transit.jsx'
 import Satellite from './Satellite.jsx'
 import Sights, { Pin } from './Sights.jsx'
 import SiteMarkers from './SiteMarkers.jsx'
-import { Trees, SunLight, CameraRig } from './Props.jsx'
+import PlaceMarkers from './PlaceMarkers.jsx'
+import { Trees, SunLight, CameraRig, ViewCommands } from './Props.jsx'
 import { useReveal, Buildings, RoofTanks } from './Reveal.jsx'
 import { istNow } from '../traffic.js'
 import { Q, MOBILE } from '../quality.js'
@@ -40,7 +41,7 @@ function sunFor(hour) {
   return { dir: dir.toArray(), el, night }
 }
 
-export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite }) {
+export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd }) {
   const hour = useHour(timeMode)
   const sun = useMemo(() => sunFor(hour), [hour])
   const mood = traffic?.mood ?? 'moderate'
@@ -60,6 +61,8 @@ export default function Scene({ city, traffic, onHover, activeSight, onSelectSig
     }),
     [],
   )
+
+  useEffect(() => { if (theme) applyTheme(mats, theme) }, [mats, theme])
 
   // paint congestion on the traffic overlay (Google-style traffic layer)
   useEffect(() => {
@@ -164,8 +167,10 @@ export default function Scene({ city, traffic, onHover, activeSight, onSelectSig
 
       <Sights center={city.center} active={activeSight} onSelect={onSelectSight} />
       {searchPin && <Pin pos={searchPin.p} label={searchPin.label} color="#2563eb" activeColor="#2563eb" active labelClass="search" />}
-      <SiteMarkers center={city.center} sites={sites} highlightIds={highlightIds} activeId={activeSiteId} onSelect={onSelectSite} />
+      <SiteMarkers center={city.center} sites={sites} highlightIds={highlightIds} activeId={activeSiteId} onSelect={onSelectSite} accent={theme?.accent} />
+      <PlaceMarkers center={city.center} places={places} accent={theme?.accent} activeId={activePlaceId} onSelect={onSelectPlace} />
       <CameraRig focus={focus} />
+      <ViewCommands cmd={viewCmd} />
 
       <MapControls makeDefault maxPolarAngle={Math.PI / 2.15} minDistance={25} maxDistance={9000} screenSpacePanning={false} enableDamping dampingFactor={0.08} />
 

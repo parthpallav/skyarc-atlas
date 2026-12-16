@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { platformConfigBodySchema } from "@skyarc/validation";
-import { DEFAULT_PLATFORM_CONFIG, parsePlatformConfig } from "@skyarc/shared";
+import { platformConfigBodySchema, city3dConfigBodySchema } from "@skyarc/validation";
+import { DEFAULT_PLATFORM_CONFIG, parsePlatformConfig, parseCity3dConfig } from "@skyarc/shared";
 import { prisma } from "../../lib/prisma.js";
 import { loadPlatformConfig } from "../../lib/commercial-config.js";
 import { invalidateLocationCaches } from "../../lib/cache/location-cache.js";
@@ -43,5 +43,28 @@ export async function platformRoutes(fastify: FastifyInstance) {
     });
     invalidateLocationCaches();
     return success(parsePlatformConfig(row.data ?? DEFAULT_PLATFORM_CONFIG));
+  });
+
+  // City 3D look and named places. Own row so it never mixes with the commercial settings.
+  fastify.get("/platform/city3d", { preHandler: [fastify.authenticate] }, async () => {
+    const row = await prisma.platformConfig.findUnique({ where: { id: "city3d" } });
+    return success(parseCity3dConfig(row?.data));
+  });
+
+  fastify.put("/platform/city3d", { preHandler: [fastify.authenticate] }, async (request) => {
+    if (!canManageOrganizations(request.user)) throw forbidden();
+    const body = city3dConfigBodySchema.parse(request.body);
+    const current = await prisma.platformConfig.findUnique({ where: { id: "city3d" } });
+    const before = parseCity3dConfig(current?.data);
+    const next = parseCity3dConfig({
+      theme: { ...before.theme, ...(body.theme ?? {}) },
+      places: body.places ?? before.places,
+    });
+    await prisma.platformConfig.upsert({
+      where: { id: "city3d" },
+      create: { id: "city3d", data: next as unknown as object },
+      update: { data: next as unknown as object },
+    });
+    return success(next);
   });
 }

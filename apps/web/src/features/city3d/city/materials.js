@@ -3,12 +3,23 @@
 import * as THREE from 'three'
 
 // Shared uniforms: uNight 0 (day) .. 1 (night)
-export const U = { uNight: { value: 0 } }
+export const U = {
+  uNight: { value: 0 },
+  // Atlas branding: 'On' 0 keeps the natural procedural look, 1 uses the chosen colour.
+  uGroundCol: { value: new THREE.Color('#c9b48a') },
+  uGroundOn: { value: 0 },
+  uGrassCol: { value: new THREE.Color('#5a7a3a') },
+  uGrassOn: { value: 0 },
+}
 
 const NOISE = /* glsl */ `
 varying vec3 vWPos;
 varying vec3 vWN;
 uniform float uNight;
+uniform vec3 uGroundCol;
+uniform float uGroundOn;
+uniform vec3 uGrassCol;
+uniform float uGrassOn;
 float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x), mix(hash12(i+vec2(0,1)),hash12(i+1.),f.x), f.y); }
@@ -18,6 +29,10 @@ float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=2.
 function patch(mat, key, { frag = {}, vertexExtra = '', vertexHead = '', fragHead = '' }) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uNight = U.uNight
+    s.uniforms.uGroundCol = U.uGroundCol
+    s.uniforms.uGroundOn = U.uGroundOn
+    s.uniforms.uGrassCol = U.uGrassCol
+    s.uniforms.uGrassOn = U.uGrassOn
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWN;\n' + vertexHead)
       .replace(
@@ -209,6 +224,7 @@ export function groundMaterial() {
         vec3 c = mix(soil, dry, smoothstep(0.35, 0.7, n2));
         c = mix(c, scrub, smoothstep(0.52, 0.72, n1) * 0.75);
         diffuseColor.rgb = pow(c, vec3(2.2));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGroundCol * (0.85 + 0.3 * n2), uGroundOn);
       `,
     },
   })
@@ -222,6 +238,7 @@ export function grassMaterial() {
       color_fragment: /* glsl */ `
         float g = fbm(vWPos.xz * 0.05);
         diffuseColor.rgb = pow(mix(vec3(0.33, 0.47, 0.22), vec3(0.50, 0.56, 0.30), g), vec3(2.2));
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGrassCol * (0.85 + 0.3 * g), uGrassOn);
       `,
     },
   })
@@ -278,4 +295,18 @@ export function vehicleMaterial() {
       emissivemap_fragment: 'totalEmissiveRadiance += vGlow * (0.25 + uNight * 4.0);',
     },
   })
+}
+
+// Atlas branding: apply the admin's colours. null keeps the engine's natural look.
+export const NATURAL = { major: '#3f4146', minor: '#4c4e53', foot: '#a39c90', water: '#2f6f80', building: '#ffffff' }
+export function applyTheme(mats, t = {}) {
+  U.uGroundOn.value = t.ground ? 1 : 0
+  if (t.ground) U.uGroundCol.value.set(t.ground)
+  U.uGrassOn.value = t.grass ? 1 : 0
+  if (t.grass) U.uGrassCol.value.set(t.grass)
+  mats.major.color.set(t.roadMajor || NATURAL.major)
+  mats.minor.color.set(t.roadMinor || NATURAL.minor)
+  mats.foot.color.set(t.footpath || NATURAL.foot)
+  mats.water.color.set(t.water || NATURAL.water)
+  mats.building.color.set(t.buildings || NATURAL.building)
 }

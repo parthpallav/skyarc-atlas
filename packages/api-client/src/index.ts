@@ -1,4 +1,4 @@
-import { API_PREFIX } from "@skyarc/shared";
+import { API_PREFIX, type City3dConfig } from "@skyarc/shared";
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -929,6 +929,17 @@ export class ApiClient {
   }) {
     return this.request<unknown>("/platform/config", {
       method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  getCity3dConfig() {
+    return this.request<City3dConfig>("/platform/city3d");
+  }
+
+  saveCity3dConfig(data: { theme?: Partial<City3dConfig["theme"]>; places?: City3dConfig["places"] }) {
+    return this.request<City3dConfig>("/platform/city3d", {
+      method: "PUT",
       body: JSON.stringify(data),
     });
   }

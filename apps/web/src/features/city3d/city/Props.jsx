@@ -166,3 +166,35 @@ export function CameraRig({ focus }) {
   })
   return null
 }
+
+// Atlas: smooth zoom in / zoom out / top-down map view / angled 3D view, driven by buttons.
+export function ViewCommands({ cmd }) {
+  const { camera, controls } = useThree()
+  const anim = useRef(null)
+  useLayoutEffect(() => {
+    if (!cmd || !controls) return
+    const target = controls.target
+    const off = camera.position.clone().sub(target)
+    const dist = off.length()
+    let to
+    if (cmd.type === 'in' || cmd.type === 'out') {
+      const d = THREE.MathUtils.clamp(dist * (cmd.type === 'in' ? 0.6 : 1 / 0.6), controls.minDistance, controls.maxDistance)
+      to = target.clone().add(off.setLength(d))
+    } else if (cmd.type === 'top') {
+      to = target.clone().add(new THREE.Vector3(0, dist, dist * 0.002))
+    } else {
+      to = target.clone().add(new THREE.Vector3(0.45, 0.55, 0.7).normalize().multiplyScalar(dist))
+    }
+    anim.current = { t: 0, from: camera.position.clone(), to }
+  }, [cmd, camera, controls])
+  useFrame((_, dt) => {
+    const a = anim.current
+    if (!a || !controls) return
+    a.t = Math.min(1, a.t + dt / 0.55)
+    const e = 1 - (1 - a.t) ** 3
+    camera.position.lerpVectors(a.from, a.to, e)
+    controls.update()
+    if (a.t >= 1) anim.current = null
+  })
+  return null
+}
