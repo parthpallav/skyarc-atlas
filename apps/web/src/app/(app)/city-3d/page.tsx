@@ -6,7 +6,7 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { listAllLocations } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
-import { City3dMap, type CitySite } from "@/components/city-3d-map";
+import { City3dMap, DEFAULT_CITY_LAYERS, type CityLayers, type CitySite } from "@/components/city-3d-map";
 import { cn } from "@/lib/utils";
 
 interface SiteRow {
@@ -24,6 +24,7 @@ const hasPoint = (row: SiteRow): row is SiteRow & { latitude: number; longitude:
 
 export default function City3dPage() {
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [layers, setLayers] = useState<CityLayers>(DEFAULT_CITY_LAYERS);
   const { data } = useQuery({
     queryKey: ["locations-map"],
     queryFn: () => listAllLocations<SiteRow>({}),
@@ -47,8 +48,25 @@ export default function City3dPage() {
     <div>
       <PageHeader title="Rajkot in 3D" description="Every building in the city, with your sites on it. Drag to look around, tilt with two fingers or Ctrl and drag." />
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-        <City3dMap sites={sites} focusId={focusId} onSelect={setFocusId} className="h-[62vh] min-h-[420px] lg:h-[calc(100dvh-15rem)]" />
+        <City3dMap sites={sites} focusId={focusId} onSelect={setFocusId} layers={layers} className="h-[62vh] min-h-[420px] lg:h-[calc(100dvh-15rem)]" />
         <aside className="flex min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]">
+          <h2 className="px-1 pb-1.5 text-sm font-bold text-foreground">Show on the map</h2>
+          <div className="mb-3 flex flex-wrap gap-1.5 px-1">
+            {([["signals", "Signals"], ["junctions", "Chowks"], ["flyovers", "Flyovers"]] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={layers[key]}
+                onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-semibold transition-colors",
+                  layers[key] ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-slate-600 hover:bg-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <h2 className="px-1 pb-2 text-sm font-bold text-foreground">Fly to a site</h2>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {sites.map((s) => (

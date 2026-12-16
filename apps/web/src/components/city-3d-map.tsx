@@ -16,6 +16,22 @@ export interface CitySite {
 export const CITY_3D_START = { center: [70.7964, 22.2984] as [number, number], zoom: 14.2, pitch: 58, bearing: -18 };
 const BUILDINGS_URL = "/city3d/rajkot-buildings.json";
 const LAYOUT_URL = "/city3d/rajkot-layout.json";
+const JUNCTIONS_URL = "/city3d/rajkot-junctions.json";
+
+export interface CityLayers {
+  signals: boolean;
+  junctions: boolean;
+  flyovers: boolean;
+}
+export const DEFAULT_CITY_LAYERS: CityLayers = { signals: true, junctions: true, flyovers: true };
+
+// Which map layers belong to each toggle.
+const LAYER_IDS: Record<keyof CityLayers, string[]> = {
+  signals: ["signals"],
+  junctions: ["junction-rings", "junction-names"],
+  flyovers: ["flyover-names"],
+};
+const LABEL_FONT = ["Open Sans Regular", "Arial Unicode MS Regular"];
 
 // A flat ground. Roads, water, parks and buildings all come from the same Rajkot data,
 // so they line up with each other.
@@ -54,12 +70,14 @@ export function City3dMap({
   focusId,
   onSelect,
   onReady,
+  layers = DEFAULT_CITY_LAYERS,
   className,
 }: {
   sites: CitySite[];
   focusId?: string | null;
   onSelect?: (id: string) => void;
   onReady?: () => void;
+  layers?: CityLayers;
   className?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -143,6 +161,34 @@ export function City3dMap({
         layout: { "symbol-placement": "line", "text-field": ["get", "n"], "text-size": 12, "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"], "text-letter-spacing": 0.02 },
         paint: { "text-color": "#ffffff", "text-halo-color": "#3a3450", "text-halo-width": 1.6 },
       });
+      // Junctions: signals as small red lights, named chowks as rings, flyovers as amber labels.
+      map.addSource("junctions", { type: "geojson", data: JUNCTIONS_URL });
+      const kind = (k: string): ExpressionSpecification => ["==", ["get", "k"], k];
+      map.addLayer({
+        id: "signals", type: "circle", source: "junctions", minzoom: 14.5, filter: kind("signal"),
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 14.5, 2.5, 18, 6],
+          "circle-color": "#e5484d", "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5,
+        },
+      });
+      map.addLayer({
+        id: "junction-rings", type: "circle", source: "junctions", minzoom: 13, filter: kind("junction"),
+        paint: {
+          // Junctions on main roads are bigger and appear first; side-street ones appear when zoomed in.
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, ["case", ["==", ["get", "main"], 1], 4, 0], 16, ["case", ["==", ["get", "main"], 1], 7, 4], 18, ["case", ["==", ["get", "main"], 1], 11, 7]],
+          "circle-color": "#ffffff", "circle-stroke-color": "#4a2a9c", "circle-stroke-width": 3,
+        },
+      });
+      map.addLayer({
+        id: "junction-names", type: "symbol", source: "junctions", minzoom: 13.5, filter: kind("junction"),
+        layout: { "text-field": ["get", "n"], "text-size": ["case", ["==", ["get", "main"], 1], 14, 11], "symbol-sort-key": ["case", ["==", ["get", "main"], 1], 0, 1], "text-font": LABEL_FONT, "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true },
+        paint: { "text-color": "#2a1a63", "text-halo-color": "#ffffff", "text-halo-width": 2 },
+      });
+      map.addLayer({
+        id: "flyover-names", type: "symbol", source: "junctions", minzoom: 14, filter: kind("flyover"),
+        layout: { "text-field": ["concat", "▲ ", ["get", "n"]], "text-size": 12, "text-font": LABEL_FONT, "text-optional": true, "text-allow-overlap": false },
+        paint: { "text-color": "#1f1b2e", "text-halo-color": "#ffb020", "text-halo-width": 2.4 },
+      });
       map.on("sourcedata", (event) => {
         if (event.sourceId === "buildings" && map.isSourceLoaded("buildings")) {
           setLoaded(true);
@@ -179,6 +225,20 @@ export function City3dMap({
     return () => created.forEach((m) => m.remove());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => {
+      for (const key of Object.keys(LAYER_IDS) as (keyof CityLayers)[]) {
+        for (const id of LAYER_IDS[key]) {
+          if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", layers[key] ? "visible" : "none");
+        }
+      }
+    };
+    if (map.isStyleLoaded()) apply();
+    else map.once("idle", apply);
+  }, [layers, loaded]);
 
   useEffect(() => {
     markers.current.forEach((el, id) => el.classList.toggle("is-focus", id === focusId));
