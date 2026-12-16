@@ -17,6 +17,8 @@ interface CityScene3dProps {
   highlightIds: string[];
   activeSiteId: string | null;
   onSelectSite: (id: string) => void;
+  /** Hide Akshay's own panels (title card, Best of Rajkot, search). Credit stays in the page footer. */
+  hideOverlay?: boolean;
 }
 
 // The 3D engine needs the browser (WebGL, workers), so it is never rendered on the server.
@@ -30,5 +32,5 @@ const CityApp = dynamic(() => import("@/features/city3d/CityApp") as unknown as 
 });
 
 export function CityScene3d(props: CityScene3dProps) {
-  return <CityApp {...props} />;
+  return <CityApp hideOverlay {...props} />;
 }

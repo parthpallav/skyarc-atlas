@@ -9,7 +9,7 @@ import { useTraffic } from './traffic.js'
 import { SIGHTS, sightPos } from './sights.js'
 import { Q, markStable } from './quality.js'
 
-export default function CityApp({ sites = [], highlightIds = [], activeSiteId = null, onSelectSite, fillParent = true }) {
+export default function CityApp({ sites = [], highlightIds = [], activeSiteId = null, onSelectSite, hideOverlay = false }) {
   const [error, setError] = useState(null)
   const [override, setOverride] = useState('live')
   const [timeMode, setTimeMode] = useState('now')
@@ -139,7 +139,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
           </button>
         </div>
       )}
-      <Overlay
+      {!hideOverlay && <Overlay
         city={city}
         traffic={traffic}
         override={override}
@@ -157,7 +157,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
         onSelectSight={selectSight}
         searchPin={searchPin}
         onSearch={pickSearch}
-      />
+      />}
     </div>
   )
 }
