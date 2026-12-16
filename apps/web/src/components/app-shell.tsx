@@ -113,7 +113,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <main
           className={cn(
-            "mx-auto w-full max-w-[1600px] flex-1 overflow-x-hidden p-3.5 sm:p-6 lg:p-8",
+            // relative: keeps absolutely placed children (hidden screen-reader labels) inside the scrolling area
+            "relative mx-auto w-full max-w-[1600px] flex-1 overflow-x-hidden p-3.5 sm:p-6 lg:p-8",
             "max-md:min-h-0 max-md:overscroll-y-contain",
             isMapRoute
               ? "max-md:flex max-md:flex-col max-md:overflow-hidden max-md:p-0 max-md:pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))]"
