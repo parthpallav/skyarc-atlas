@@ -17,7 +17,7 @@ import Satellite from './Satellite.jsx'
 import Sights, { Pin } from './Sights.jsx'
 import SiteMarkers from './SiteMarkers.jsx'
 import PlaceMarkers from './PlaceMarkers.jsx'
-import { Trees, SunLight, CameraRig, ViewCommands } from './Props.jsx'
+import { Trees, SunLight, CameraRig, ViewCommands, WalkRig } from './Props.jsx'
 import { useReveal, Buildings, RoofTanks } from './Reveal.jsx'
 import { istNow } from '../traffic.js'
 import { Q, MOBILE } from '../quality.js'
@@ -41,7 +41,7 @@ function sunFor(hour) {
   return { dir: dir.toArray(), el, night }
 }
 
-export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd }) {
+export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd, compassRef, walk, walkInput }) {
   const hour = useHour(timeMode)
   const sun = useMemo(() => sunFor(hour), [hour])
   const mood = traffic?.mood ?? 'moderate'
@@ -170,7 +170,8 @@ export default function Scene({ city, traffic, onHover, activeSight, onSelectSig
       <SiteMarkers center={city.center} sites={sites} highlightIds={highlightIds} activeId={activeSiteId} onSelect={onSelectSite} accent={theme?.accent} />
       <PlaceMarkers center={city.center} places={places} accent={theme?.accent} activeId={activePlaceId} onSelect={onSelectPlace} />
       <CameraRig focus={focus} />
-      <ViewCommands cmd={viewCmd} />
+      <ViewCommands cmd={viewCmd} compassRef={compassRef} />
+      <WalkRig active={!!walk} input={walkInput} />
 
       <MapControls makeDefault maxPolarAngle={Math.PI / 2.15} minDistance={25} maxDistance={9000} screenSpacePanning={false} enableDamping dampingFactor={0.08} />
 

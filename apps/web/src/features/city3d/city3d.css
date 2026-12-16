@@ -141,10 +141,23 @@
 .rk3d .place-badge b { font-size: 24px; color: var(--accent); }
 .rk3d .place-tag.active .place-badge { transform: scale(1.12); }
 
-/* Zoom and view buttons (Atlas) */
-.rk3d .view-buttons { position: absolute; right: 14px; bottom: 44px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-.rk3d .view-buttons button { height: 42px; min-width: 42px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.95); color: #1c1f24; font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.28); padding: 0 12px; }
-.rk3d .view-buttons button.wide { font-size: 13px; letter-spacing: 0.01em; }
+/* Map controls (Atlas): compass, zoom, rotate, 2D/3D, walk */
+.rk3d .view-buttons { position: absolute; right: 14px; bottom: 44px; z-index: 30; display: flex; flex-direction: column; gap: 8px; align-items: stretch; width: 46px; }
+.rk3d .view-buttons button { height: 42px; min-width: 42px; border: 0; background: rgba(255,255,255,0.96); color: #1c1f24; cursor: pointer; display: grid; place-items: center; padding: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.28); border-radius: 12px; }
 .rk3d .view-buttons button:hover { background: #fff; }
-.rk3d .view-buttons button[aria-pressed="true"] { background: #6d28d9; color: #fff; }
 .rk3d .view-buttons button:focus-visible { outline: 3px solid #ffb020; outline-offset: 2px; }
+.rk3d .view-buttons .compass { border-radius: 50%; height: 46px; width: 46px; }
+.rk3d .view-buttons .compass svg { transition: transform 0.1s linear; }
+.rk3d .view-buttons .stack { display: flex; flex-direction: column; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.28); overflow: hidden; }
+.rk3d .view-buttons .stack button { border-radius: 0; box-shadow: none; }
+.rk3d .view-buttons .stack button + button { border-top: 1px solid #e2e8f0; }
+.rk3d .view-buttons .txt { height: 50px; gap: 1px; font-size: 11px; font-weight: 700; align-content: center; }
+.rk3d .view-buttons .txt span { line-height: 1; }
+.rk3d .view-buttons .txt[aria-pressed="true"] { background: #6d28d9; color: #fff; }
+.rk3d .view-buttons .walk-btn { background: #6d28d9; color: #fff; }
+.rk3d .view-buttons .walk-btn:hover { background: #5b21b6; }
+.rk3d .view-buttons.walk { width: auto; align-items: flex-end; }
+.rk3d .view-buttons.walk .exit { display: inline-flex; grid-auto-flow: column; gap: 6px; padding: 0 14px; font-size: 13px; font-weight: 700; width: auto; background: #1c1f24; color: #fff; }
+.rk3d .view-buttons.walk .pad { display: grid; grid-template-columns: repeat(3, 46px); gap: 6px; }
+.rk3d .view-buttons.walk .pad button { touch-action: none; }
+.rk3d .walk-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30; background: rgba(28,31,36,0.85); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; pointer-events: none; text-align: center; max-width: 90%; }

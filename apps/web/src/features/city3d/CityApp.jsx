@@ -1,10 +1,11 @@
 /* eslint-disable */
 // From github.com/maruakshay/rajkot (MIT, Akshay Maru). See ../NOTICE.md.
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { hydrateBase, hydrateFull, fromLatLon } from './city/geometry.js'
 import Scene from './city/Scene.jsx'
 import Overlay from './Overlay.jsx'
+import MapButtons from './MapButtons.jsx'
 import { useTraffic } from './traffic.js'
 import { SIGHTS, sightPos } from './sights.js'
 import { Q, markStable } from './quality.js'
@@ -23,6 +24,10 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
   const [focus, setFocus] = useState(null)
   const [viewCmd, setViewCmd] = useState(null)
   const [topView, setTopView] = useState(false)
+  const [walk, setWalk] = useState(false)
+  const compassRef = useRef(null)
+  const walkInput = useRef({ f: 0, s: 0, t: 0 })
+  useEffect(() => { if (focus) setWalk(false) }, [focus])
   const sendView = (type) => setViewCmd({ type, key: Date.now() })
   const toggleTop = () => { sendView(topView ? 'tilt' : 'top'); setTopView((v) => !v) }
   const [searchPin, setSearchPin] = useState(null)
@@ -132,6 +137,9 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
               activePlaceId={activePlaceId}
               onSelectPlace={onSelectPlace}
               viewCmd={viewCmd}
+              compassRef={compassRef}
+              walk={walk}
+              walkInput={walkInput}
               timeMode={timeMode}
               showTraffic={showTraffic}
               showTransit={showTransit}
@@ -161,13 +169,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
         </div>
       )}
       {city && !city.loading && (
-        <div className="view-buttons" role="group" aria-label="Map view controls">
-          <button type="button" onClick={() => sendView('in')} aria-label="Zoom in" title="Zoom in">+</button>
-          <button type="button" onClick={() => sendView('out')} aria-label="Zoom out" title="Zoom out">−</button>
-          <button type="button" className="wide" onClick={toggleTop} aria-pressed={topView} title={topView ? 'Back to the 3D view' : 'Look straight down, like a map'}>
-            {topView ? '3D view' : 'Map view'}
-          </button>
-        </div>
+        <MapButtons send={sendView} topView={topView} onToggleTop={toggleTop} walk={walk} onWalk={setWalk} compassRef={compassRef} walkInput={walkInput} />
       )}
       {!hideOverlay && <Overlay
         city={city}
