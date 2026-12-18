@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { MapPin, Palette, Star } from "lucide-react";
+import { Maximize2, MapPin, Minimize2, Palette, PanelRightClose, PanelRightOpen, Star } from "lucide-react";
 import { createWebApiClient, listAllLocations } from "@/lib/api";
 import { PageHeader } from "@/components/page-header";
 import { CityScene3d, type CityScene3dSite } from "@/components/city-3d-scene";
@@ -41,6 +41,28 @@ const inRajkot = (r: SiteRow): r is SiteRow & { latitude: number; longitude: num
 export default function City3dPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [activePlaceId, setActivePlaceId] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const mapBoxRef = useRef<HTMLDivElement>(null);
+
+  // Remember the choice on this device.
+  useEffect(() => {
+    if (window.localStorage.getItem("city3d-panel") === "closed") setPanelOpen(false);
+  }, []);
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === mapBoxRef.current);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const togglePanel = () =>
+    setPanelOpen((open) => {
+      window.localStorage.setItem("city3d-panel", open ? "closed" : "open");
+      return !open;
+    });
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void mapBoxRef.current?.requestFullscreen?.();
+  };
   const { data: config } = useCity3dConfig();
   const { isAdmin, isSuperAdmin } = usePermissions();
   const [planKey, setPlanKey] = useState("");
@@ -95,8 +117,31 @@ export default function City3dPage() {
           </div>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-        <div className="relative h-[68vh] min-h-[460px] overflow-hidden rounded-2xl lg:h-[calc(100dvh-15rem)]">
+      <div className={cn("grid gap-4", panelOpen && "lg:grid-cols-[1fr_300px]")}>
+        <div ref={mapBoxRef} className="relative h-[68vh] min-h-[460px] overflow-hidden rounded-2xl bg-[#cfd8de] lg:h-[calc(100dvh-15rem)]">
+          <div className="absolute right-3 top-3 z-40 flex gap-2">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={fullscreen ? "Leave full screen" : "Full screen"}
+              title={fullscreen ? "Leave full screen" : "Full screen"}
+              className="grid h-10 w-10 place-items-center rounded-xl bg-white/95 text-slate-800 shadow-md hover:bg-white"
+            >
+              {fullscreen ? <Minimize2 className="h-5 w-5" aria-hidden /> : <Maximize2 className="h-5 w-5" aria-hidden />}
+            </button>
+            {!fullscreen ? (
+              <button
+                type="button"
+                onClick={togglePanel}
+                aria-label={panelOpen ? "Hide side panel" : "Show side panel"}
+                aria-pressed={!panelOpen}
+                title={panelOpen ? "Hide side panel" : "Show side panel"}
+                className="grid h-10 w-10 place-items-center rounded-xl bg-white/95 text-slate-800 shadow-md hover:bg-white"
+              >
+                {panelOpen ? <PanelRightClose className="h-5 w-5" aria-hidden /> : <PanelRightOpen className="h-5 w-5" aria-hidden />}
+              </button>
+            ) : null}
+          </div>
           <CityScene3d sites={sites} highlightIds={highlightIds} activeSiteId={activeId} onSelectSite={(id) => { setActivePlaceId(null); setActiveId(id); }}
             theme={config?.theme}
             places={config?.places}
@@ -104,7 +149,7 @@ export default function City3dPage() {
             onSelectPlace={(id) => { setActiveId(null); setActivePlaceId(id); }}
           />
         </div>
-        <aside className="flex min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]">
+        <aside className={cn("min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]", panelOpen ? "flex" : "hidden")}>
           <label htmlFor="plan-highlight" className="px-1 pb-1 text-sm font-bold text-foreground">
             Light up a plan
           </label>
