@@ -180,9 +180,6 @@ export default function City3dPage() {
           ) : null}
         </aside>
       </div>
-      <p className="mt-3 text-xs text-slate-500">
-        3D city engine by Akshay Maru (MIT licence, github.com/maruakshay/rajkot). Buildings and roads © OpenStreetMap contributors (ODbL) and Overture Maps Foundation. Heights: 3D-GloBFP 2020 (CC BY 4.0). Traffic shown is simulated from typical patterns.
-      </p>
     </div>
   );
 }

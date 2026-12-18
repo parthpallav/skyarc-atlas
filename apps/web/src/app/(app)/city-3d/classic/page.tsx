@@ -96,9 +96,6 @@ export default function City3dPage() {
           </p>
         </aside>
       </div>
-      <p className="mt-3 text-xs text-slate-500">
-        Buildings and roads © OpenStreetMap contributors (ODbL) and Overture Maps Foundation. Heights: 3D-GloBFP 2020 (CC BY 4.0). Data prepared by Akshay Maru, MIT licence, github.com/maruakshay/rajkot.
-      </p>
     </div>
   );
 }

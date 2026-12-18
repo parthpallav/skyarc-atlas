@@ -10,7 +10,7 @@ const TOMTOM_KEY = process.env.NEXT_PUBLIC_TOMTOM_KEY
 //  1. Local index (instant): 15k+ Overture 2026 businesses with addresses, OSM roads & landmarks, sights
 //  2. TomTom Search (as you type, if a key is set): house-number addresses, societies, POIs
 //  3. OpenStreetMap Nominatim (on Enter): anything else OSM knows
-export default function Search({ city, onPick }) {
+export default function Search({ city, onPick, extra = [], onPickExtra, allowOsm = true }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [tomtom, setTomtom] = useState([])
@@ -25,15 +25,15 @@ export default function Search({ city, onPick }) {
     const tokens = s.split(/[\s,]+/).filter(Boolean)
     const sights = SIGHTS.map((x) => ({ name: x.name, kind: 'Sight', lat: x.lat, lon: x.lon, hay: (x.name + ' ' + x.tag).toLowerCase() }))
     const scored = []
-    for (const it of [...sights, ...city.searchIndex]) {
+    for (const it of [...extra, ...sights, ...city.searchIndex]) {
       if (!tokens.every((t) => it.hay.includes(t))) continue
       const n = it.name.toLowerCase()
-      const score = (n === s ? 0 : n.startsWith(s) ? 1 : n.includes(s) ? 2 : 3) + (it.kind === 'Sight' ? -0.5 : 0)
+      const score = (n === s ? 0 : n.startsWith(s) ? 1 : n.includes(s) ? 2 : 3) + (it.kind === 'Sight' ? -0.5 : it.siteId || it.placeId ? -1 : 0)
       scored.push([score, it])
       if (scored.length > 400) break
     }
     return scored.sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, it]) => it)
-  }, [q, city])
+  }, [q, city, extra])
 
   // TomTom typeahead, debounced
   useEffect(() => {
@@ -72,6 +72,11 @@ export default function Search({ city, onPick }) {
   }, [q, city])
 
   function pick(it) {
+    if (it.siteId || it.placeId) {
+      onPickExtra?.(it)
+      setOpen(false)
+      return
+    }
     const p = it.p ?? fromLatLon(city.center, it.lat, it.lon)
     const b = city.bbox
     const inside = it.lat == null || (it.lat >= b.south && it.lat <= b.north && it.lon >= b.west && it.lon <= b.east)
@@ -119,7 +124,7 @@ export default function Search({ city, onPick }) {
         </svg>
         <input
           value={q}
-          placeholder="Search shops, societies, house addresses…"
+          placeholder={allowOsm ? "Search shops, societies, house addresses…" : "Search a place, road, shop or our site"}
           onChange={(e) => (setQ(e.target.value), setOpen(true), setHi(0), setOsm(null), (lastOsm.current = ''))}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -128,9 +133,9 @@ export default function Search({ city, onPick }) {
             else if (e.key === 'ArrowUp') (setHi((h) => Math.max(0, h - 1)), e.preventDefault())
             else if (e.key === 'Escape') setOpen(false)
             else if (e.key === 'Enter') {
-              if (items[hi] && hi > 0) pick(items[hi])
+              if (items[hi] && (hi > 0 || !allowOsm)) pick(items[hi])
               else if (items.length && osm) pick(items[hi])
-              else lookupOsm()
+              else if (allowOsm) lookupOsm()
             }
           }}
         />
@@ -154,8 +159,8 @@ export default function Search({ city, onPick }) {
           ))}
           {osm === 'loading' && <div className="sr-note">Searching OpenStreetMap…</div>}
           {osm?.error && <div className="sr-note">{osm.error}</div>}
-          {!items.length && !busy && osm !== 'loading' && <div className="sr-note">No match yet. Press Enter to search OpenStreetMap too.</div>}
-          {items.length > 0 && osm === null && <div className="sr-note">Not here? Press Enter to also search OpenStreetMap.</div>}
+          {!items.length && !busy && osm !== 'loading' && <div className="sr-note">{allowOsm ? 'No match yet. Press Enter to search OpenStreetMap too.' : 'No match. Try a road, junction, shop or site name.'}</div>}
+          {allowOsm && items.length > 0 && osm === null && <div className="sr-note">Not here? Press Enter to also search OpenStreetMap.</div>}
         </div>
       )}
     </div>

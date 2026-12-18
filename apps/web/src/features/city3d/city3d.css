@@ -164,3 +164,10 @@
 .rk3d .walk-road { position: absolute; left: 14px; bottom: 44px; z-index: 30; pointer-events: none; }
 .rk3d .walk-road span:not(:empty) { display: inline-block; background: rgba(28,31,36,0.88); color: #fff; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 12px; }
 .rk3d canvas { cursor: grab; }
+
+/* Slim Atlas layout: only the search box on top of the city */
+.rk3d.slim .search { top: 14px; bottom: auto; left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 120px)); }
+.rk3d.slim .search-results { position: static; margin: 6px 0 0; }
+@media (max-width: 700px) {
+  .rk3d.slim .search { left: 10px; right: 10px; transform: none; width: auto; top: 10px; bottom: auto; }
+}

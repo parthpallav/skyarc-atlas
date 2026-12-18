@@ -1,11 +1,12 @@
 /* eslint-disable */
 // From github.com/maruakshay/rajkot (MIT, Akshay Maru). See ../NOTICE.md.
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { hydrateBase, hydrateFull, fromLatLon } from './city/geometry.js'
 import Scene from './city/Scene.jsx'
 import Overlay from './Overlay.jsx'
 import MapButtons from './MapButtons.jsx'
+import Search from './Search.jsx'
 import { useTraffic } from './traffic.js'
 import { SIGHTS, sightPos } from './sights.js'
 import { Q, markStable } from './quality.js'
@@ -102,6 +103,14 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
     },
     [city],
   )
+  // Our own sites and named places are searchable too (they never leave the browser).
+  const searchExtra = useMemo(
+    () => [
+      ...places.map((p) => ({ name: p.name, short: p.name, kind: 'Place', placeId: p.id, lat: p.latitude, lon: p.longitude, hay: `${p.name} ${p.nameLocal || ''} place`.toLowerCase() })),
+      ...sites.map((s) => ({ name: s.name, short: s.name, kind: 'Our site', siteId: s.id, lat: s.latitude, lon: s.longitude, hay: `${s.name} our site`.toLowerCase() })),
+    ],
+    [places, sites],
+  )
   const pickSearch = useCallback((res) => {
     setSearchPin(res)
     if (res) {
@@ -111,7 +120,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
   }, [])
 
   return (
-    <div className="rk3d">
+    <div className={'rk3d' + (hideOverlay ? ' slim' : '')}>
       {city ? (
         <Canvas
           shadows={Q.shadows}
@@ -172,6 +181,15 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
       )}
       {city && !city.loading && (
         <MapButtons send={sendView} topView={topView} onToggleTop={toggleTop} walk={walk} onWalk={setWalk} compassRef={compassRef} walkInput={walkInput} walkNameRef={walkNameRef} />
+      )}
+      {hideOverlay && city && !city.loading && (
+        <Search
+          city={city}
+          onPick={pickSearch}
+          extra={searchExtra}
+          allowOsm={false}
+          onPickExtra={(it) => (it.siteId ? onSelectSite?.(it.siteId) : onSelectPlace?.(it.placeId))}
+        />
       )}
       {!hideOverlay && <Overlay
         city={city}

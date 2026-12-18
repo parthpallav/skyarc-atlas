@@ -12,6 +12,9 @@ function Hold({ input, field, value, label, children }) {
   )
 }
 
+// Walk through is switched off for now; flip this to bring the button back.
+const WALK_ENABLED = false
+
 export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, compassRef, walkInput, walkNameRef }) {
   useEffect(() => {
     if (!walk) return
@@ -59,10 +62,12 @@ export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, c
         {topView ? <Box size={18} /> : <MapIcon size={18} />}
         <span>{topView ? '3D' : '2D'}</span>
       </button>
-      <button type="button" className="txt walk-btn" onClick={() => onWalk(true)} title="Stand in the street and walk around">
-        <PersonStanding size={18} />
-        <span>Walk</span>
-      </button>
+      {WALK_ENABLED && (
+        <button type="button" className="txt walk-btn" onClick={() => onWalk(true)} title="Stand in the street and walk around">
+          <PersonStanding size={18} />
+          <span>Walk</span>
+        </button>
+      )}
     </div>
   )
 }
