@@ -219,7 +219,51 @@ BAD,No Coords,,,80000
 
   assert(notices.some((line) => line.startsWith(`${vendorPhone}:`)), "scenario 12 dry-run vendor reply");
 
-  console.log("12 scenarios passed");
+  const reserved = await addSite(vendor.id, "Reserved No Flight", "R-1", 100000);
+  const bookedNoCampaign = await addSite(vendor.id, "Booked No Campaign", "B-1", 100000);
+  const blockedNoCampaign = await addSite(vendor.id, "Blocked No Campaign", "X-1", 100000);
+  await prisma.inventory.updateMany({
+    where: { screen: { locationId: reserved.id } },
+    data: { status: "RESERVED" },
+  });
+  const future = new Date(Date.now() + 7 * 86400000);
+  await prisma.availabilityWindow.create({
+    data: {
+      inventoryId: bookedNoCampaign.screens[0]!.inventories[0]!.id,
+      campaignId: null,
+      startDate: new Date(),
+      endDate: future,
+      status: "BOOKED",
+    },
+  });
+  await prisma.availabilityWindow.create({
+    data: {
+      inventoryId: blockedNoCampaign.screens[0]!.inventories[0]!.id,
+      campaignId: null,
+      startDate: new Date(),
+      endDate: future,
+      status: "BLOCKED",
+    },
+  });
+  const noFlight = await applyVendorSheet(store, {
+    fromE164: vendorPhone,
+    providerMessageId: `wamid.${stamp}.8`,
+    filename: "sites.csv",
+    csvText: `${vendor.name}
+IID,Site Name,Latitude,Longitude,Card Rate
+G-0029,Kalawad Gantry,22.27,70.75,160000
+`,
+  });
+  const conflictNames = noFlight.bookingConflicts.map((row) => row.name);
+  assert(conflictNames.includes("Reserved No Flight"), "reserved site without flight is flagged");
+  assert(conflictNames.includes("Booked No Campaign"), "booked window without campaign is flagged");
+  assert(conflictNames.includes("Blocked No Campaign"), "blocked window without campaign is flagged");
+  const reservedWindow = await prisma.availabilityWindow.findFirst({
+    where: { inventoryId: bookedNoCampaign.screens[0]!.inventories[0]!.id, status: "BOOKED" },
+  });
+  assert(reservedWindow?.campaignId == null, "booking window without campaign stays");
+
+  console.log("13 scenarios passed");
 }
 
 main()

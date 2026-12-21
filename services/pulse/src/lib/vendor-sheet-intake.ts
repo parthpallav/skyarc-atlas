@@ -62,7 +62,7 @@ function operatorNotes(inbound: VendorSheetInbound, result: VendorSheetApplyResp
   }
   for (const conflict of result.bookingConflicts) {
     notes.push(
-      `${conflict.name} was marked unavailable and still has an active hold or booking.`
+      `${conflict.name} was marked unavailable and is still booked. Atlas may have no flight or campaign recorded for that booking.`
     );
   }
   return notes;

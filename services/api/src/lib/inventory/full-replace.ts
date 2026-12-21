@@ -43,6 +43,26 @@ export type VendorFullReplacePlan = {
   skipped: Array<{ row: VendorReplaceRow; reason: string }>;
 };
 
+export function siteHasActiveBooking(input: {
+  status: string;
+  windows: Array<{ status: string; endDate: Date | string; expiresAt?: Date | string | null }>;
+  now?: number;
+}): boolean {
+  if (input.status === "RESERVED") return true;
+  const now = input.now ?? Date.now();
+  return input.windows.some((window) => {
+    const end = window.endDate instanceof Date ? window.endDate.getTime() : new Date(window.endDate).getTime();
+    if (end < now) return false;
+    if (window.status === "BOOKED" || window.status === "BLOCKED") return true;
+    if (window.status === "HELD") {
+      if (!window.expiresAt) return true;
+      const expires = window.expiresAt instanceof Date ? window.expiresAt.getTime() : new Date(window.expiresAt).getTime();
+      return expires > now;
+    }
+    return false;
+  });
+}
+
 function rateOf(row: VendorReplaceRow): number | undefined {
   return row.cardRateAmount ?? row.discountedRateAmount;
 }

@@ -46,6 +46,9 @@ Dry-run end-to-end check, with Postgres up:
 pnpm exec tsx scripts/vendor-sheet-e2e.ts
 ```
 
+The end-to-end script also covers a booked site that has no flight or campaign in Atlas: reserved status, a booked window, and a blocked window.
+
+
 ## Local dev
 
 ```bash

@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { buildSkyarcSiteCode, getMarketCity } from "@skyarc/shared";
 import { prisma } from "../prisma.js";
 import { invalidateLocationCaches } from "../cache/location-cache.js";
-import type { VendorFullReplacePlan, VendorReplaceRow } from "./full-replace.js";
+import { siteHasActiveBooking, type VendorFullReplacePlan, type VendorReplaceRow } from "./full-replace.js";
 import type { VendorSheetApplyResult, VendorSheetStore } from "./vendor-sheet-apply.js";
 
 function feetToMm(ft: number): number {
@@ -13,20 +13,6 @@ function latestRate(cards: Array<{ amount: Prisma.Decimal; effectiveFrom: Date }
   if (cards.length === 0) return null;
   const latest = [...cards].sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0];
   return latest ? Number(latest.amount) : null;
-}
-
-function hasActiveHoldOrBooking(
-  windows: Array<{ status: string; endDate: Date; expiresAt: Date | null }>
-): boolean {
-  const now = Date.now();
-  return windows.some((window) => {
-    if (window.endDate.getTime() < now) return false;
-    if (window.status === "BOOKED") return true;
-    if (window.status === "HELD") {
-      return !window.expiresAt || window.expiresAt.getTime() > now;
-    }
-    return false;
-  });
 }
 
 async function creatorUserId(organizationId: string): Promise<string> {
@@ -252,7 +238,10 @@ export function createPrismaVendorSheetStore(): VendorSheetStore {
           status: inventory?.status ?? "UNKNOWN",
           cardRateAmount: inventory ? latestRate(inventory.rateCards) : null,
           hasActiveHoldOrBooking: inventory
-            ? hasActiveHoldOrBooking(inventory.availabilityWindows)
+            ? siteHasActiveBooking({
+                status: inventory.status,
+                windows: inventory.availabilityWindows,
+              })
             : false,
         };
       });

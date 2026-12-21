@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planVendorFullReplace } from "../lib/inventory/full-replace.js";
+import { planVendorFullReplace, siteHasActiveBooking } from "../lib/inventory/full-replace.js";
 
 const existing = [
   {
@@ -19,6 +19,32 @@ const existing = [
     hasActiveHoldOrBooking: true,
   },
 ];
+
+describe("siteHasActiveBooking", () => {
+  const future = new Date(Date.now() + 86400000);
+
+  it("treats reserved status as booked even with no window or campaign", () => {
+    expect(siteHasActiveBooking({ status: "RESERVED", windows: [] })).toBe(true);
+  });
+
+  it("treats a booked window with no campaign as booked", () => {
+    expect(
+      siteHasActiveBooking({
+        status: "AVAILABLE",
+        windows: [{ status: "BOOKED", endDate: future }],
+      })
+    ).toBe(true);
+  });
+
+  it("treats a blocked window with no campaign as booked", () => {
+    expect(
+      siteHasActiveBooking({
+        status: "AVAILABLE",
+        windows: [{ status: "BLOCKED", endDate: future }],
+      })
+    ).toBe(true);
+  });
+});
 
 describe("planVendorFullReplace", () => {
   it("marks listed sites available and missing sites unavailable", () => {
@@ -64,6 +90,32 @@ describe("planVendorFullReplace", () => {
     });
     expect(plan.create).toEqual([]);
     expect(plan.skipped[0]?.reason).toMatch(/rate/i);
+  });
+
+  it("flags a missing reserved site even when it has no campaign window", () => {
+    const plan = planVendorFullReplace({
+      existing: [
+        {
+          id: "r",
+          name: "Reserved No Flight",
+          vendorMediaCode: "R-1",
+          status: "RESERVED",
+          cardRateAmount: 100000,
+          hasActiveHoldOrBooking: true,
+        },
+      ],
+      rows: [
+        {
+          name: "Other Site",
+          vendorMediaCode: "O-1",
+          latitude: 22.2,
+          longitude: 70.7,
+          cardRateAmount: 90000,
+        },
+      ],
+    });
+    expect(plan.makeUnavailable).toEqual(["r"]);
+    expect(plan.bookingConflicts).toEqual([{ locationId: "r", name: "Reserved No Flight" }]);
   });
 
   it("creates a new row that has coordinates and a rate", () => {
