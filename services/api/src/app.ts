@@ -19,6 +19,7 @@ import { intelligenceRoutes } from "./modules/intelligence/routes.js";
 import { organizationRoutes } from "./modules/organizations/routes.js";
 import { platformRoutes } from "./modules/platform/routes.js";
 import { inventoryRoutes } from "./modules/inventory/routes.js";
+import { vendorSheetRoutes } from "./modules/inventory/vendor-sheet-routes.js";
 import { campaignRoutes, mediaPlanRoutes } from "./modules/media-plans/routes.js";
 import { bookingRoutes } from "./modules/booking/routes.js";
 import { deviceRoutes } from "./modules/devices/routes.js";
@@ -58,6 +59,7 @@ export async function buildApp() {
       await organizationRoutes(api);
       await platformRoutes(api);
       await inventoryRoutes(api);
+      await vendorSheetRoutes(api);
       await campaignRoutes(api, ai);
       await mediaPlanRoutes(api, env);
       await bookingRoutes(api);

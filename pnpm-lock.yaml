@@ -215,6 +215,22 @@ importers:
         specifier: ^5.7.2
         version: 5.9.3
 
+  packages/inventory-sheet:
+    dependencies:
+      exceljs:
+        specifier: ^4.4.0
+        version: 4.4.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.20.1
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.1)(lightningcss@1.33.0)(terser@5.50.0)
+
   packages/shared:
     devDependencies:
       typescript:
@@ -266,6 +282,9 @@ importers:
       '@skyarc/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@skyarc/inventory-sheet':
+        specifier: workspace:*
+        version: link:../../packages/inventory-sheet
       '@skyarc/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -392,6 +411,9 @@ importers:
       '@prisma/client':
         specifier: ^6.1.0
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
+      '@skyarc/inventory-sheet':
+        specifier: workspace:*
+        version: link:../../packages/inventory-sheet
       exceljs:
         specifier: ^4.4.0
         version: 4.4.0
@@ -1316,7 +1338,7 @@ packages:
 
   '@expo/bunyan@4.0.1':
     resolution: {integrity: sha512-+Lla7nYSiHZirgK+U/uYzsLv/X+HaJienbD5AKX1UQZHYfWaP+9uuQluRB4GrEVWF0GZ7vEVp/jzaOT9k/SQlg==}
-    engines: {node: '>=0.10.0'}
+    engines: {'0': node >=0.10.0}
 
   '@expo/cli@54.0.27':
     resolution: {integrity: sha512-BxKOr6e8wmUwhGSyEVKY+CHWgS3Cre9ibgx1QWcdCenKTVKAz62qGmYL51q0lCcKg6vQY+4Usw9RK5Il4ZFaIA==}

@@ -9,6 +9,7 @@ const schema = z.object({
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
   WHATSAPP_VERIFY_TOKEN: z.string().optional(),
   WHATSAPP_APP_SECRET: z.string().optional(),
+  PULSE_INTERNAL_URL: z.string().url().default("http://127.0.0.1:3003"),
 });
 
 export type BridgeEnv = z.infer<typeof schema>;

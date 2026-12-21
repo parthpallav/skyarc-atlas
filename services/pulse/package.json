@@ -17,6 +17,7 @@
     "@fastify/jwt": "^9.0.0",
     "@fastify/rate-limit": "^10.2.0",
     "@prisma/client": "^6.1.0",
+    "@skyarc/inventory-sheet": "workspace:*",
     "exceljs": "^4.4.0",
     "fastify": "^5.2.0",
     "zod": "^3.24.1"
