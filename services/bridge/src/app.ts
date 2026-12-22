@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 
 declare module "fastify" {
@@ -70,7 +71,7 @@ export async function buildBridgeApp(env: BridgeEnv) {
     }
     const raw = Buffer.concat(chunks);
     request.rawBody = raw.toString("utf8");
-    return raw;
+    return Readable.from(raw);
   });
 
   app.post("/webhooks/whatsapp", async (request, reply) => {
