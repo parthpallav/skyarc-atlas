@@ -35,6 +35,7 @@ import {
 } from "@skyarc/shared";
 import { formatInr } from "@/lib/format";
 import { InventoryImportModal } from "@/components/inventory-import-modal";
+import { VendorSheetUploads } from "@/components/vendor-sheet-uploads";
 import { CampaignSiteDestination } from "@/components/campaign-site-destination";
 import { LocationGridSkeleton } from "@/components/ui/skeleton";
 import {
@@ -637,6 +638,8 @@ export default function LocationsPage() {
           </div>
         }
       />
+
+      {!isClient && !isFieldOperator ? <VendorSheetUploads /> : null}
 
       {isVendor && (
         <div className="inline-flex rounded-lg border border-violet-200 bg-white p-0.5 text-xs font-semibold">

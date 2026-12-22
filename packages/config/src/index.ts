@@ -55,6 +55,8 @@ export const envSchema = z.object({
     ),
   /** Public Atlas web origin for password-reset / activation links (e.g. https://atlas.skyarcads.com). */
   WEB_APP_URL: optionalUrl,
+  /** Shared secret for Pulse → Atlas vendor-sheet apply. */
+  ATLAS_SERVICE_TOKEN: z.string().min(16).optional(),
 });
 
 /** Canonical production web origin for emailed / admin-copied reset links. */

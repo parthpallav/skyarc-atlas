@@ -1342,6 +1342,48 @@ export class ApiClient {
       body: JSON.stringify(data),
     });
   }
+
+  listVendorWhatsAppLinks(organizationId: string) {
+    return this.request<Array<{ id: string; e164: string; label: string | null; active: boolean }>>(
+      `/organizations/${organizationId}/whatsapp-links`
+    );
+  }
+
+  addVendorWhatsAppLink(organizationId: string, data: { e164: string; label?: string }) {
+    return this.request<{ id: string; e164: string; label: string | null; active: boolean }>(
+      `/organizations/${organizationId}/whatsapp-links`,
+      { method: "POST", body: JSON.stringify(data) }
+    );
+  }
+
+  removeVendorWhatsAppLink(organizationId: string, linkId: string) {
+    return this.request<{ deleted: boolean }>(`/organizations/${organizationId}/whatsapp-links/${linkId}`, {
+      method: "DELETE",
+    });
+  }
+
+  listVendorSheetUploads() {
+    return this.request<
+      Array<{
+        id: string;
+        filename: string;
+        status: string;
+        fromE164: string;
+        organizationName: string | null;
+        summary: {
+          availableCount?: number;
+          unavailableCount?: number;
+          createdCount?: number;
+          priceChanges?: unknown[];
+        };
+        createdAt: string;
+      }>
+    >("/inventory/vendor-sheet-uploads");
+  }
+
+  async downloadVendorSheetUpload(uploadId: string): Promise<Blob> {
+    return this.requestBlob(`/inventory/vendor-sheet-uploads/${uploadId}/file`);
+  }
 }
 
 export function createApiClient(options: ApiClientOptions): ApiClient {

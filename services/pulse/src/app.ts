@@ -7,7 +7,9 @@ import type { PulseEnv } from "./env.js";
 import { prisma } from "./prisma.js";
 import { fetchMediaPlan, fetchMediaPlanPdf } from "./lib/atlas-client.js";
 import { buildMediaPlanWorkbook, buildShareSummaryText } from "./lib/excel-export.js";
-import { sendWhatsAppViaBridge } from "./lib/bridge-client.js";
+import { downloadWhatsAppMediaViaBridge, sendWhatsAppViaBridge } from "./lib/bridge-client.js";
+import { handleVendorSheetIntake, type VendorSheetApplyResponse } from "./lib/vendor-sheet-intake.js";
+import { parseVendorSheet, vendorSheetRowsToCsv } from "@skyarc/inventory-sheet";
 
 type PulseUser = {
   id: string;
@@ -74,6 +76,63 @@ export async function buildPulseApp(env: PulseEnv) {
   });
 
   app.get("/health", async () => ({ status: "ok", service: "pulse" }));
+
+  app.post("/v1/internal/whatsapp/vendor-sheet", async (request) => {
+    const header = String(request.headers.authorization ?? "");
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (token !== env.BRIDGE_SERVICE_TOKEN) throw unauthorized();
+    const body = z
+      .object({
+        fromE164: z.string().min(8),
+        providerMessageId: z.string().min(1),
+        mediaId: z.string().min(1).optional(),
+        filename: z.string().min(1),
+        mimeType: z.string().optional(),
+        csvText: z.string().optional(),
+      })
+      .parse(request.body ?? {});
+
+    const result = await handleVendorSheetIntake(
+      {
+        download: async (mediaId, filename) => {
+          const media = await downloadWhatsAppMediaViaBridge(env, mediaId);
+          const bytes = Buffer.from(media.base64, "base64");
+          const parsed = await parseVendorSheet({
+            filename,
+            bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+          });
+          return {
+            filename: filename.toLowerCase().endsWith(".csv") ? filename : `${filename}.csv`,
+            csvText: vendorSheetRowsToCsv(parsed.rows, parsed.vendorTitle),
+          };
+        },
+        apply: async (input) => {
+          if (!env.ATLAS_SERVICE_TOKEN) throw new Error("ATLAS_SERVICE_TOKEN is required to apply a vendor sheet");
+          const res = await fetch(`${env.ATLAS_INTERNAL_URL.replace(/\/$/, "")}/api/v1/internal/inventory/vendor-sheet`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${env.ATLAS_SERVICE_TOKEN}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(input),
+          });
+          if (!res.ok) throw new Error(`Atlas vendor sheet apply failed: ${res.status} ${await res.text()}`);
+          const json = (await res.json()) as { data: VendorSheetApplyResponse };
+          return json.data;
+        },
+        send: (input) => sendWhatsAppViaBridge(env, input),
+        opsE164: env.OPS_WHATSAPP_E164,
+      },
+      {
+        fromE164: body.fromE164,
+        providerMessageId: body.providerMessageId,
+        mediaId: body.mediaId ?? "inline",
+        filename: body.filename,
+        csvText: body.csvText,
+      }
+    );
+    return { result };
+  });
 
   app.post(
     "/v1/media-plans/:planId/export/xlsx",
