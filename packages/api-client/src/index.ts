@@ -933,11 +933,31 @@ export class ApiClient {
     });
   }
 
+  getLocationMapLogos() {
+    return this.request<Record<string, { logos: string[]; fit: "fit" | "fill" | "stretch"; seconds: number[]; slotCount: number | null }>>("/locations/map-logos");
+  }
+
+  saveLocationMapLogo(
+    id: string,
+    logos: string[],
+    fit: "fit" | "fill" | "stretch" = "fit",
+    slots: { seconds?: number[]; slotCount?: number } = {},
+  ) {
+    return this.request<{ saved: boolean }>(`/locations/${id}/map-logo`, {
+      method: "PUT",
+      body: JSON.stringify({ logos, fit, ...slots }),
+    });
+  }
+
+  removeLocationMapLogo(id: string) {
+    return this.request<{ removed: boolean }>(`/locations/${id}/map-logo`, { method: "DELETE" });
+  }
+
   getCity3dConfig() {
     return this.request<City3dConfig>("/platform/city3d");
   }
 
-  saveCity3dConfig(data: { theme?: Partial<City3dConfig["theme"]>; places?: City3dConfig["places"] }) {
+  saveCity3dConfig(data: { theme?: Partial<City3dConfig["theme"]>; places?: City3dConfig["places"]; siteIcons?: City3dConfig["siteIcons"] }) {
     return this.request<City3dConfig>("/platform/city3d", {
       method: "PUT",
       body: JSON.stringify(data),

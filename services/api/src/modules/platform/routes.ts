@@ -59,6 +59,7 @@ export async function platformRoutes(fastify: FastifyInstance) {
     const next = parseCity3dConfig({
       theme: { ...before.theme, ...(body.theme ?? {}) },
       places: body.places ?? before.places,
+      siteIcons: body.siteIcons ?? before.siteIcons,
     });
     await prisma.platformConfig.upsert({
       where: { id: "city3d" },

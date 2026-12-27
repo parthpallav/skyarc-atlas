@@ -14,7 +14,7 @@ import Pedestrians from './Pedestrians.jsx'
 import Worship from './Worship.jsx'
 import BrtsBuses from './Transit.jsx'
 import Satellite from './Satellite.jsx'
-import Sights, { Pin } from './Sights.jsx'
+import { Pin } from './Sights.jsx'
 import SiteMarkers from './SiteMarkers.jsx'
 import PlaceMarkers from './PlaceMarkers.jsx'
 import { buildWalkIndex } from './walkNet.js'
@@ -42,7 +42,7 @@ function sunFor(hour) {
   return { dir: dir.toArray(), el, night }
 }
 
-export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd, compassRef, walk, walkInput, walkNameRef }) {
+export default function Scene({ city, traffic, onHover, activeSight, onSelectSight, focus, searchPin, timeMode, showTraffic, showTransit, showSatellite, sites, highlightIds, activeSiteId, onSelectSite, theme, places, activePlaceId, onSelectPlace, viewCmd, compassRef, walk, walkInput, walkNameRef, showBuildings }) {
   const hour = useHour(timeMode)
   const sun = useMemo(() => sunFor(hour), [hour])
   const mood = traffic?.mood ?? 'moderate'
@@ -159,17 +159,18 @@ export default function Scene({ city, traffic, onHover, activeSight, onSelectSig
       <mesh ref={overlayRef} geometry={city.overlayGeo} visible={showTraffic} renderOrder={2}>
         <meshBasicMaterial vertexColors transparent opacity={0.42} depthWrite={false} polygonOffset polygonOffsetFactor={0} polygonOffsetUnits={-2} toneMapped={false} />
       </mesh>
-      <Buildings tiles={city.buildingTiles} material={mats.building} reveal={reveal} />
+      <group visible={showBuildings}>
+        <Buildings tiles={city.buildingTiles} material={mats.building} reveal={reveal} />
+        <RoofTanks data={city.tanks} tile={city.tankTile} reveal={reveal} />
+        <Worship data={city.worship} tile={city.worshipTile} reveal={reveal} />
+      </group>
       <Trees data={city.trees} />
-      <RoofTanks data={city.tanks} tile={city.tankTile} reveal={reveal} />
-      <Worship data={city.worship} tile={city.worshipTile} reveal={reveal} />
 
       <Vehicles roads={city.majorRoads} traffic={traffic} />
       <BrtsBuses brts={city.brts} visible={showTransit} />
       <Pedestrians walkways={city.walkways} hour={hour} traffic={traffic} />
       <Birds visible={mood === 'peaceful' && day > 0.5} />
 
-      <Sights center={city.center} active={activeSight} onSelect={onSelectSight} />
       {searchPin && <Pin pos={searchPin.p} label={searchPin.label} color="#2563eb" activeColor="#2563eb" active labelClass="search" />}
       <SiteMarkers center={city.center} sites={sites} highlightIds={highlightIds} activeId={activeSiteId} onSelect={onSelectSite} accent={theme?.accent} />
       <PlaceMarkers center={city.center} places={places} accent={theme?.accent} activeId={activePlaceId} onSelect={onSelectPlace} />

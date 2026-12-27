@@ -1,7 +1,7 @@
 /* eslint-disable */
 // Atlas: Google-Maps-style controls for the 3D city (compass, zoom, rotate, 2D/3D, walk through).
 import { useEffect } from 'react'
-import { Minus, Plus, RotateCcw, RotateCw, PersonStanding, Box, Map as MapIcon, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, X } from 'lucide-react'
+import { Minus, Plus, RotateCcw, RotateCw, PersonStanding, Box, Building2, Map as MapIcon, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, X } from 'lucide-react'
 
 function Hold({ input, field, value, label, children }) {
   const set = (v) => (e) => { e.preventDefault(); input.current[field] = v }
@@ -15,7 +15,7 @@ function Hold({ input, field, value, label, children }) {
 // Walk through is switched off for now; flip this to bring the button back.
 const WALK_ENABLED = false
 
-export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, compassRef, walkInput, walkNameRef }) {
+export default function MapButtons({ showBuildings, onToggleBuildings, send, topView, onToggleTop, walk, onWalk, compassRef, walkInput, walkNameRef }) {
   useEffect(() => {
     if (!walk) return
     const esc = (e) => e.key === 'Escape' && onWalk(false)
@@ -61,6 +61,10 @@ export default function MapButtons({ send, topView, onToggleTop, walk, onWalk, c
       <button type="button" className="txt" onClick={onToggleTop} aria-pressed={topView} title={topView ? 'Back to the 3D view' : 'Look straight down, like a map'}>
         {topView ? <Box size={18} /> : <MapIcon size={18} />}
         <span>{topView ? '3D' : '2D'}</span>
+      </button>
+      <button type="button" className="txt" onClick={onToggleBuildings} aria-pressed={!showBuildings} aria-label={showBuildings ? 'Hide buildings' : 'Show buildings'} title={showBuildings ? 'Hide buildings' : 'Show buildings'}>
+        <Building2 size={18} />
+        <span>{showBuildings ? 'Hide' : 'Show'}</span>
       </button>
       {WALK_ENABLED && (
         <button type="button" className="txt walk-btn" onClick={() => onWalk(true)} title="Stand in the street and walk around">

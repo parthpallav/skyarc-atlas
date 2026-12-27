@@ -19,6 +19,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
   useEffect(() => { if (theme?.sky) setTimeMode(theme.sky === 'auto' ? 'now' : theme.sky) }, [theme?.sky])
   const [showTraffic, setShowTraffic] = useState(true)
   const [showTransit, setShowTransit] = useState(true)
+  const [showBuildings, setShowBuildings] = useState(true)
   const [showSatellite, setShowSatellite] = useState(!Q.lite) // phones: off until turned on
   const [hover, setHover] = useState(null)
   const [activeSight, setActiveSight] = useState(null)
@@ -154,6 +155,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
               timeMode={timeMode}
               showTraffic={showTraffic}
               showTransit={showTransit}
+              showBuildings={showBuildings}
               showSatellite={showSatellite}
             />
           </Suspense>
@@ -180,7 +182,7 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
         </div>
       )}
       {city && !city.loading && (
-        <MapButtons send={sendView} topView={topView} onToggleTop={toggleTop} walk={walk} onWalk={setWalk} compassRef={compassRef} walkInput={walkInput} walkNameRef={walkNameRef} />
+        <MapButtons showBuildings={showBuildings} onToggleBuildings={() => setShowBuildings((v) => !v)} send={sendView} topView={topView} onToggleTop={toggleTop} walk={walk} onWalk={setWalk} compassRef={compassRef} walkInput={walkInput} walkNameRef={walkNameRef} />
       )}
       {hideOverlay && city && !city.loading && (
         <Search

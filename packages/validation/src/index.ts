@@ -14,6 +14,8 @@ import {
   AIAnalysisStatus,
   AIOperation,
   PhotoView,
+  MAP_LOGO_MAX_SECONDS,
+  MAP_LOGO_MAX_SLOTS,
 } from "@skyarc/shared";
 
 export const uuidSchema = z.string().uuid();
@@ -750,6 +752,29 @@ const city3dLogoSchema = z
   .max(90_000, "Logo is too large")
   .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Logo must be a PNG, JPEG or WebP image");
 
+const siteLogoSchema = z
+  .string()
+  .max(180_000, "Logo is too large")
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Logo must be a PNG, JPEG or WebP image");
+
+/** A site's brand logo for its City 3D hoarding. */
+export const locationMapLogoBodySchema = z.object({
+  // Larger than a place logo, so a full creative stays sharp on the board.
+  // One entry per slot. "" is a slot that has no logo yet, so later logos keep their own slot.
+  logos: z
+    .array(z.union([siteLogoSchema, z.literal("")]))
+    .min(1)
+    .max(MAP_LOGO_MAX_SLOTS)
+    .refine((logos) => logos.some((l) => l !== ""), "Add at least one logo"),
+  /** How long each slot's logo stays up, in seconds. One per entry of `logos`. */
+  seconds: z.array(z.number().int().min(1).max(MAP_LOGO_MAX_SECONDS)).max(MAP_LOGO_MAX_SLOTS).optional(),
+  slotCount: z.number().int().min(1).max(MAP_LOGO_MAX_SLOTS).optional(),
+  fit: z.enum(["fit", "fill", "stretch"]).default("fit"),
+}).refine((b) => !b.seconds || b.seconds.length === b.logos.length, {
+  message: "Give the seconds for every slot",
+  path: ["seconds"],
+});
+
 export const city3dPlaceSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "Use lowercase letters, numbers and dashes"),
   name: z.string().trim().min(1).max(80),
@@ -776,6 +801,11 @@ export const city3dConfigBodySchema = z
       })
       .optional(),
     places: z.array(city3dPlaceSchema).max(60).optional(),
+    /** Manual marker design per site id. Leaving a site out puts it back on automatic. */
+    siteIcons: z
+      .record(z.string().regex(/^[0-9a-fA-F-]{8,64}$/, "Not a site id"), z.enum(["wide", "tall", "double", "butterfly", "vshape"]))
+      .refine((m) => Object.keys(m).length <= 2000, "Too many site icons")
+      .optional(),
   })
   .refine((v) => new Set((v.places ?? []).map((p) => p.id)).size === (v.places ?? []).length, {
     message: "Two places share the same id",

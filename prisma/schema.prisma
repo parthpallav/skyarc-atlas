@@ -284,6 +284,7 @@ model Location {
   attributes   LocationAttribute[]
   scores       LocationScore[]
   survey       LocationSurvey?
+  mapLogo      LocationMapLogo?
   analyses     AIAnalysis[]
   recommendations Recommendation[]
 
@@ -306,6 +307,23 @@ model LocationSurvey {
   syncState           String   @default("PENDING")
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
+
+  location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+}
+
+/// Brand logo shown on a site's hoarding in City 3D. Own table so it stays out of site lists.
+model LocationMapLogo {
+  locationId String   @id @db.Uuid
+  dataUrl    String
+  /// Second and third logo of a digital site. They take turns with the first.
+  moreDataUrls String[] @default([])
+  /// How the artwork sits on the board: fit, fill or stretch.
+  fit          String   @default("fit")
+  /// Seconds each slot's logo stays up, one per logo. Empty means every slot gets the 10-second default.
+  slotSeconds  Int[]    @default([])
+  /// How many slots the LED loop has, so the editor can show a place for each one.
+  slotCount    Int?
+  updatedAt  DateTime @updatedAt
 
   location Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
 }

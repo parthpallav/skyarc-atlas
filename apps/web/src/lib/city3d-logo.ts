@@ -19,24 +19,52 @@ export function slugifyPlaceId(name: string, taken: readonly string[] = []): str
   return `${base}-${n}`;
 }
 
+type Encode = (side: number, type: string, quality?: number) => string;
+
+// Best first: PNG keeps transparency; WebP is small but Safari cannot write it; JPEG works everywhere.
+const ATTEMPTS = [["image/png", undefined], ["image/webp", 0.85], ["image/jpeg", 0.88], ["image/jpeg", 0.7]] as const;
+const SHRINK = 0.8;
+const SMALLEST_SIDE = 48;
+
+/** Tries each format, then smaller sizes, until the text fits the limit. */
+export function encodeWithinLimit(encode: Encode, maxSide: number, maxChars: number): string {
+  for (let side = maxSide; side >= SMALLEST_SIDE; side = Math.floor(side * SHRINK)) {
+    for (const [type, quality] of ATTEMPTS) {
+      const url = encode(side, type, quality);
+      // A browser that cannot write a type silently returns PNG instead.
+      if (url.startsWith(`data:${type}`) && url.length <= maxChars) return url;
+    }
+  }
+  throw new Error("This image could not be made small enough. Try another file.");
+}
+
 /** Turns a picked image file into a small data URL that fits the saved-logo limit. */
-export async function fileToLogoDataUrl(file: File): Promise<string> {
+export async function fileToLogoDataUrl(file: File, maxSide = LOGO_MAX_SIDE, maxChars: number = CITY3D_MAX_LOGO_CHARS): Promise<string> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
     throw new Error("Use a PNG, JPEG or WebP image.");
   }
   const bitmap = await createImageBitmap(file);
-  const { width, height } = fitLogoSize(bitmap.width, bitmap.height, LOGO_MAX_SIDE);
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser cannot resize images.");
-  ctx.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  // PNG keeps transparent logos clean; fall back to WebP if it is still too big.
-  for (const [type, quality] of [["image/png", undefined], ["image/webp", 0.85], ["image/webp", 0.6]] as const) {
-    const url = canvas.toDataURL(type, quality);
-    if (url.startsWith(`data:${type}`) && url.length <= CITY3D_MAX_LOGO_CHARS) return url;
+  try {
+    return encodeWithinLimit(
+      (side, type, quality) => {
+        const { width, height } = fitLogoSize(bitmap.width, bitmap.height, side);
+        canvas.width = width;
+        canvas.height = height;
+        // JPEG has no transparency, so put the logo on white.
+        if (type === "image/jpeg") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+        }
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        return canvas.toDataURL(type, quality);
+      },
+      maxSide,
+      maxChars,
+    );
+  } finally {
+    bitmap.close();
   }
-  throw new Error("That logo is too detailed. Try a simpler image.");
 }

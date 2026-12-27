@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -34,6 +35,7 @@ import {
   listMarketCities,
   locationMatchesCorridor,
 } from "@skyarc/shared";
+import { hasWebGl } from "@/lib/city3d-ui";
 import { cn } from "@/lib/utils";
 import {
   workspaceMapPageRoot,
@@ -122,6 +124,7 @@ export default function MapPage() {
   const hoverPopupRef = useRef<maplibregl.Popup | null>(null);
   const defaults = useMemo(() => defaultFlight(), []);
 
+  const [mapUnavailable, setMapUnavailable] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -220,14 +223,28 @@ export default function MapPage() {
   useEffect(() => {
     if (!mapContainer.current || mapRef.current) return;
 
-    const map = new maplibregl.Map({
-      container: mapContainer.current,
-      style: atlasStreetMapStyle,
-      center: DEFAULT_MAP_CENTER,
-      zoom: DEFAULT_MAP_ZOOM,
-      maxZoom: 19,
-      attributionControl: false,
-    });
+    // Without WebGL (graphics acceleration off, some locked-down PCs) the map cannot draw.
+    // Keep the rest of the page working instead of crashing it.
+    if (!hasWebGl()) {
+      setMapUnavailable(true);
+      return;
+    }
+
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: mapContainer.current,
+        style: atlasStreetMapStyle,
+        center: DEFAULT_MAP_CENTER,
+        zoom: DEFAULT_MAP_ZOOM,
+        maxZoom: 19,
+        attributionControl: false,
+      });
+    } catch (err) {
+      console.error("Map could not start", err);
+      setMapUnavailable(true);
+      return;
+    }
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
@@ -759,6 +776,19 @@ export default function MapPage() {
           ) : null}
 
           <div ref={mapContainer} className="h-full w-full" />
+          {mapUnavailable ? (
+            <div className="absolute inset-0 z-10 grid place-items-center bg-[#cfd8de] p-6 text-center" role="alert">
+              <div className="max-w-sm">
+                <p className="text-base font-bold text-slate-800">The map can't open on this device</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  Your browser has graphics acceleration switched off. The Locations page lists every site with its details.
+                </p>
+                <Link href="/locations" className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                  Open Locations
+                </Link>
+              </div>
+            </div>
+          ) : null}
           <p className="absolute bottom-2 right-3 z-10 hidden rounded bg-white/80 px-1.5 py-0.5 text-xs text-slate-500 backdrop-blur-sm md:block">
             Map data © OpenStreetMap
           </p>

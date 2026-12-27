@@ -5,11 +5,21 @@ export const CITY3D_SKY_MODES = ["auto", "day", "sunset", "night"] as const;
 export type City3dSkyMode = (typeof CITY3D_SKY_MODES)[number];
 
 export const CITY3D_MAX_PLACES = 60;
+/** Pole designs a site's marker can use. A site with no choice follows its size and number of screens. */
+export const CITY3D_ICON_KINDS = ["wide", "tall", "double", "butterfly", "vshape"] as const;
+export type City3dIconKind = (typeof CITY3D_ICON_KINDS)[number];
+export const CITY3D_MAX_SITE_ICONS = 2000;
 export const CITY3D_MAX_LOGO_CHARS = 90_000;
+
+/** An LED site plays one logo per slot. Slot counts and timings of a hoarding's map logos. */
+export const MAP_LOGO_MAX_SLOTS = 48;
+export const MAP_LOGO_DEFAULT_SECONDS = 10;
+export const MAP_LOGO_MAX_SECONDS = 300;
 
 const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 const LOGO_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const PLACE_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const SITE_ID = /^[0-9a-fA-F-]{8,64}$/;
 
 export interface City3dTheme {
   /** null means the engine's natural look. */
@@ -40,6 +50,8 @@ export interface City3dPlace {
 export interface City3dConfig {
   theme: City3dTheme;
   places: City3dPlace[];
+  /** Manual marker design per site id. A site that is not listed stays automatic. */
+  siteIcons: Record<string, City3dIconKind>;
 }
 
 export const DEFAULT_CITY3D_CONFIG: City3dConfig = {
@@ -55,6 +67,7 @@ export const DEFAULT_CITY3D_CONFIG: City3dConfig = {
     sky: "auto",
   },
   places: [],
+  siteIcons: {},
 };
 
 export function isHexColour(v: unknown): v is string {
@@ -62,6 +75,12 @@ export function isHexColour(v: unknown): v is string {
 }
 export function isLogoDataUrl(v: unknown): v is string {
   return typeof v === "string" && v.length <= CITY3D_MAX_LOGO_CHARS && LOGO_DATA_URL.test(v);
+}
+export function isIconKind(v: unknown): v is City3dIconKind {
+  return typeof v === "string" && (CITY3D_ICON_KINDS as readonly string[]).includes(v);
+}
+export function isSiteId(v: unknown): v is string {
+  return typeof v === "string" && SITE_ID.test(v);
 }
 export function isPlaceId(v: unknown): v is string {
   return typeof v === "string" && PLACE_ID.test(v);
@@ -115,5 +134,9 @@ export function parseCity3dConfig(raw: unknown): City3dConfig {
       places.push(place);
     }
   }
-  return { theme, places };
+  const siteIcons: Record<string, City3dIconKind> = {};
+  for (const [id, kind] of Object.entries(obj(root.siteIcons))) {
+    if (isSiteId(id) && isIconKind(kind) && Object.keys(siteIcons).length < CITY3D_MAX_SITE_ICONS) siteIcons[id] = kind;
+  }
+  return { theme, places, siteIcons };
 }

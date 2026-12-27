@@ -84,6 +84,7 @@ import {
   countLocationViewersBatch,
   touchLocationPresence,
 } from "../../lib/cache/presence-cache.js";
+import { siteFaceCount } from "./face-count.js";
 
 type ScreenWithInventories = {
   operatingHoursJson?: unknown;
@@ -274,6 +275,7 @@ function serializeLocation(
     isOwned: owned,
     score,
     inventoryTypes,
+    faceCount: siteFaceCount(location.screens?.length, flatInventories.length),
     ...(primaryFace ? { primaryFace } : {}),
     ...(commercial ? { commercial } : {}),
     ...(canViewClientPricing(user) && skyarcCommercialView

@@ -7,8 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { createWebApiClient } from "@/lib/api";
 import { usePermissions } from "@/hooks/use-permissions";
+import { isDigitalInventoryType } from "@skyarc/shared";
 import { PageHeader } from "@/components/page-header";
 import { LocationPhotoEditor } from "@/components/location-photo-editor";
+import { LocationMapLogoEditor } from "@/components/location-map-logo-editor";
 import { LocationInventoryPanel } from "@/components/location-inventory-panel";
 import { LocationSiteEditForm } from "@/components/location-site-edit-form";
 import { LocationScoreEditor } from "@/components/location-score-editor";
@@ -283,6 +285,12 @@ export default function LocationEditPage() {
             <h2 className="mb-4 font-semibold text-slate-900">Site photos</h2>
             <LocationPhotoEditor locationId={id} />
           </section>
+        ) : null}
+
+        {activeTab === "site" && gates.showEditSite && isInternal && !isReadOnly ? (
+          <div className="mb-4">
+            <LocationMapLogoEditor locationId={id} digital={((location?.inventoryTypes as string[] | undefined) ?? []).some(isDigitalInventoryType)} widthFt={(location?.primaryFace as { widthFt?: number } | null | undefined)?.widthFt} heightFt={(location?.primaryFace as { heightFt?: number } | null | undefined)?.heightFt} faces={location?.faceCount as number | undefined} slotHint={(location?.primaryFace as { slotCapacity?: number } | null | undefined)?.slotCapacity} />
+          </div>
         ) : null}
 
         {activeTab === "site" && gates.showEditSite ? (

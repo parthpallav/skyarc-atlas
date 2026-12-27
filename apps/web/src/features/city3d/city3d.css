@@ -5,7 +5,7 @@
 /* Skyarc sites on the city */
 .rk3d .sight-label.site { background: #ede9fe; color: #2e1065; border: 1.5px solid #6d28d9; font-weight: 700; }
 .rk3d .sight-label.site.hi { background: #ffb020; color: #1f1b2e; border-color: #1f1b2e; }
-.rk3d .sight-label.site.active { background: #ff3d71; color: #fff; border-color: #fff; }
+.rk3d .sight-label.site.active { background: #0d9488; color: #fff; border-color: #fff; }
 .rk3d canvas { display: block; }
 .rk3d .loading-pill { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 101; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,0.92); box-shadow: 0 2px 10px rgba(0,0,0,0.12); font-size: 13px; color: #444; pointer-events: none; }
 .rk3d .loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; color: #444; }
@@ -63,7 +63,7 @@
 .rk3d .attrib a { color: inherit; }
 .rk3d .sight-label { background: #fff; color: #222; padding: 3px 8px; border-radius: 12px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); cursor: pointer; user-select: none; }
 .rk3d .sight-label b { color: #ff9f1c; margin-right: 3px; }
-.rk3d .sight-label.active { background: #ff3d71; color: #fff; }
+.rk3d .sight-label.active { background: #0d9488; color: #fff; }
 .rk3d .sight-label.active b { color: #fff; }
 @media (max-width: 760px) {
 .rk3d .sights { top: auto; bottom: 16px; max-height: 38%; width: calc(100% - 32px); right: 16px; }

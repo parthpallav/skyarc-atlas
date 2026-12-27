@@ -2,7 +2,8 @@
 // From github.com/maruakshay/rajkot (MIT, Akshay Maru). See ../NOTICE.md.
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Html } from '@react-three/drei'
+import ScreenLabel from './ScreenLabel.jsx'
+import { sightLabelSpec } from '@/lib/screen-label'
 import { SIGHTS, sightPos } from '../sights.js'
 
 export function Pin({ pos, active, onClick, label, number, color = '#ff9f1c', activeColor = '#ff3d71', seed = 0, labelClass = '', scale = 1 }) {
@@ -23,11 +24,7 @@ export function Pin({ pos, active, onClick, label, number, color = '#ff9f1c', ac
           <sphereGeometry args={[11, 20, 16]} />
           <meshStandardMaterial color={col} emissive={col} emissiveIntensity={0.5} />
         </mesh>
-        <Html center position={[0, 40, 0]} zIndexRange={[20, 10]}>
-          <div className={'sight-label' + (labelClass ? ' ' + labelClass : active ? ' active' : '')} onClick={onClick}>
-            {number != null && <b>{number}</b>} {label}
-          </div>
-        </Html>
+        <ScreenLabel position={[0, 40, 0]} zIndexRange={[20, 10]} spec={sightLabelSpec({ number, label, active, labelClass })} onClick={onClick} />
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 1.2, 0]}>
         <ringGeometry args={[14, 19, 40]} />

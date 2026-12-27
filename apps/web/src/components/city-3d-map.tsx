@@ -5,12 +5,24 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import { cn } from "@/lib/utils";
+import { POLES, markerCanvas, markerHeight, resolvePoleKind, type PoleKind } from "@/lib/hoarding";
+import { createIconCanvas, loadParts, paintHoarding } from "@/lib/hoarding-icon";
+import { slotAt } from "@/lib/logo-slots";
 
 export interface CitySite {
   id: string;
   name: string;
   latitude: number;
   longitude: number;
+  logos?: string[];
+  /** Seconds each of those logos stays up, in the same order. */
+  logoSeconds?: number[];
+  /** Manual marker design chosen by an admin. Missing means automatic. */
+  iconKind?: PoleKind;
+  logoFit?: "fit" | "fill" | "stretch";
+  widthFt?: number | null;
+  faces?: number;
+  heightFt?: number | null;
 }
 
 export const CITY_3D_START = { center: [70.7964, 22.2984] as [number, number], zoom: 14.2, pitch: 58, bearing: -18 };
@@ -60,6 +72,16 @@ const FOOTPATH = "#b9b2a6";
 
 const ROAD_COLOR: ExpressionSpecification = ["match", ["get", "t"], MAJOR_TYPES, ASPHALT_MAJOR, ASPHALT_MINOR];
 
+/** Pole height in pixels at this zoom: real size against the roads. */
+function sizeMarkers(map: maplibregl.Map) {
+  const metresPerPixel = (78_271.5 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / 2 ** map.getZoom();
+  map.getContainer().querySelectorAll<HTMLCanvasElement>(".city-hoarding canvas").forEach((canvas) => {
+    const height = markerHeight(metresPerPixel, Number(canvas.dataset.metres), map.getContainer().clientHeight);
+    canvas.style.height = `${height}px`;
+    canvas.style.width = `${Math.round(height * Number(canvas.dataset.ratio))}px`;
+  });
+}
+
 /**
  * Rajkot in 3D: every building raised to its estimated height, with our sites on top.
  * Taller buildings are deeper violet. Pale ones have no known height and use a 2-floor
@@ -84,6 +106,9 @@ export function City3dMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markers = useRef(new Map<string, HTMLButtonElement>());
   const select = useRef(onSelect);
+  const focused = useRef(focusId);
+  focused.current = focusId;
+  const repaint = useRef(new Map<string, () => void>());
   select.current = onSelect;
   const ready = useRef(onReady);
   ready.current = onReady;
@@ -109,6 +134,7 @@ export function City3dMap({
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(container.current);
     mapRef.current = map;
+    map.on("zoom", () => sizeMarkers(map));
 
     map.on("load", () => {
       map.addSource("layout", { type: "geojson", data: LAYOUT_URL, tolerance: 0.4 });
@@ -205,24 +231,64 @@ export function City3dMap({
     };
   }, []);
 
-  // One amber pin per site; the focused site is larger.
-  const key = sites.map((s) => `${s.id}:${s.latitude}:${s.longitude}`).join("|");
+  // One hoarding per site, with its logo. Logos of a digital site take turns.
+  const key = sites.map((s) => `${s.id}:${s.latitude}:${s.longitude}:${s.widthFt}:${s.heightFt}:${s.logoFit}:${(s.logos ?? []).map((l) => l.length + l.slice(-12)).join(",")}:${(s.logoSeconds ?? []).join(",")}`).join("|");
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    let live = true;
     const created: maplibregl.Marker[] = [];
+    const painters: { paint: (slot?: number) => void; seconds: number[]; shown: number }[] = [];
     markers.current.clear();
     for (const site of sites) {
+      const kind = resolvePoleKind(site.iconKind, site.widthFt, site.heightFt, site.faces);
+      const layout = markerCanvas(kind);
+      const canvas = createIconCanvas(kind);
+      canvas.dataset.metres = String(POLES[kind].metres);
+      canvas.dataset.ratio = String(layout.width / layout.height);
+      const logos = site.logos ?? [];
+      const seconds = site.logoSeconds ?? [];
+      const paint = (slot = slotAt(Date.now(), seconds).index) => {
+        void loadParts(kind, logos, slot).then((parts) => {
+          if (live) paintHoarding(canvas, kind, { ...parts, fit: site.logoFit, frame: focused.current === site.id ? "#0d9488" : "#6d28d9", highlight: true });
+        });
+      };
+      repaint.current.set(site.id, paint);
+      paint();
+      if (logos.length > 1) painters.push({ paint, seconds, shown: slotAt(Date.now(), seconds).index });
       const el = document.createElement("button");
       el.type = "button";
-      el.title = site.name;
       el.setAttribute("aria-label", site.name);
-      el.className = "city3d-pin";
+      el.className = "city-hoarding";
+      const name = document.createElement("span");
+      name.textContent = site.name;
+      el.append(canvas, name);
       el.addEventListener("click", () => select.current?.(site.id));
       markers.current.set(site.id, el);
       created.push(new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([site.longitude, site.latitude]).addTo(map));
     }
-    return () => created.forEach((m) => m.remove());
+    sizeMarkers(map);
+    let timer = 0;
+    // Each site changes logo when its own slot's seconds are up, so one timer waits for the soonest change.
+    const tick = () => {
+      const now = Date.now();
+      let wait = Infinity;
+      for (const p of painters) {
+        const { index, msLeft } = slotAt(now, p.seconds);
+        if (index !== p.shown) {
+          p.shown = index;
+          p.paint(index);
+        }
+        wait = Math.min(wait, msLeft);
+      }
+      timer = window.setTimeout(tick, Math.max(50, wait + 20));
+    };
+    if (painters.length) tick();
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      created.forEach((m) => m.remove());
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
@@ -242,6 +308,7 @@ export function City3dMap({
 
   useEffect(() => {
     markers.current.forEach((el, id) => el.classList.toggle("is-focus", id === focusId));
+    repaint.current.forEach((paint) => paint());
     const site = sites.find((s) => s.id === focusId);
     if (site && mapRef.current) {
       mapRef.current.flyTo({ center: [site.longitude, site.latitude], zoom: 17.2, pitch: 62, duration: 1800, essential: true });

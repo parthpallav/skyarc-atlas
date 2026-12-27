@@ -1,12 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
-import { listAllLocations } from "@/lib/api";
+import { createWebApiClient, listAllLocations } from "@/lib/api";
+import { useCity3dConfig } from "@/hooks/use-city3d-config";
+import { usePermissions } from "@/hooks/use-permissions";
+import { visiblePlaces, withIcons, withLogos } from "@/lib/hoarding";
+import { placesOnMap } from "@/lib/site-highlights";
 import { PageHeader } from "@/components/page-header";
 import { City3dMap, DEFAULT_CITY_LAYERS, type CityLayers, type CitySite } from "@/components/city-3d-map";
+import { hasWebGl } from "@/lib/city3d-ui";
 import { cn } from "@/lib/utils";
 
 interface SiteRow {
@@ -14,6 +19,8 @@ interface SiteRow {
   name: string;
   latitude: number | null;
   longitude: number | null;
+  faceCount?: number;
+  primaryFace?: { widthFt?: number | null; heightFt?: number | null } | null;
 }
 
 // The Rajkot data covers this box. Sites in other cities would be off the map.
@@ -25,6 +32,9 @@ const hasPoint = (row: SiteRow): row is SiteRow & { latitude: number; longitude:
 export default function City3dPage() {
   const [focusId, setFocusId] = useState<string | null>(null);
   const [layers, setLayers] = useState<CityLayers>(DEFAULT_CITY_LAYERS);
+  // null until the browser has been asked, so the server and first paint agree.
+  const [webgl, setWebgl] = useState<boolean | null>(null);
+  useEffect(() => setWebgl(hasWebGl()), []);
   const { data } = useQuery({
     queryKey: ["locations-map"],
     queryFn: () => listAllLocations<SiteRow>({}),
@@ -39,19 +49,52 @@ export default function City3dPage() {
             r.latitude >= RAJKOT_AREA.south && r.latitude <= RAJKOT_AREA.north &&
             r.longitude >= RAJKOT_AREA.west && r.longitude <= RAJKOT_AREA.east,
         )
-        .map((r) => ({ id: r.id, name: r.name, latitude: r.latitude, longitude: r.longitude })),
+        .map((r) => ({ id: r.id, name: r.name, latitude: r.latitude, longitude: r.longitude, widthFt: r.primaryFace?.widthFt, heightFt: r.primaryFace?.heightFt, faces: r.faceCount })),
     [data],
   );
   const focused = sites.find((s) => s.id === focusId);
+  const { isInternal } = usePermissions();
+  const [showLogos, setShowLogos] = useState(true);
+  const logosQuery = useQuery({
+    queryKey: ["location-map-logos"],
+    enabled: isInternal,
+    queryFn: async () => (await createWebApiClient().getLocationMapLogos()).data,
+  });
+  const { data: config } = useCity3dConfig();
+  // Our sites, then the highlighted places, all as hoardings.
+  const mapSites: CitySite[] = useMemo(
+    () => [
+      ...withIcons(withLogos(sites, logosQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}),
+      ...visiblePlaces(placesOnMap(config?.places ?? []), null).map((p) => ({
+        id: `place:${p.id}`, name: p.name, latitude: p.latitude, longitude: p.longitude, logos: p.logo ? [p.logo] : [],
+      })),
+    ],
+    [sites, logosQuery.data, config?.places, config?.siteIcons, isInternal, showLogos],
+  );
 
   return (
     <div>
-      <PageHeader title="Rajkot, simple map" description="The lighter map with junctions and flyovers. Drag to look around, tilt with two fingers or Ctrl and drag." action={<Link href="/city-3d" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Full 3D city</Link>} />
+      <PageHeader title="Rajkot, simple map" description="The lighter map with junctions and flyovers. Drag to look around, tilt with two fingers or Ctrl and drag." action={<div className="flex gap-2">{isInternal ? <button type="button" aria-pressed={showLogos} onClick={() => setShowLogos((v) => !v)} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Brand logos: {showLogos ? "on" : "off"}</button> : null}<Link href="/city-3d" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Full 3D city</Link></div>} />
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-        <City3dMap sites={sites} focusId={focusId} onSelect={setFocusId} layers={layers} className="h-[62vh] min-h-[420px] lg:h-[calc(100dvh-15rem)]" />
+        {webgl === false ? (
+          <div className="grid h-[62vh] min-h-[420px] place-items-center rounded-2xl bg-[#cfd8de] p-6 text-center lg:h-[calc(100dvh-15rem)]" role="alert">
+            <div className="max-w-sm">
+              <p className="text-base font-bold text-slate-800">The map can't open on this device</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Your browser has graphics acceleration switched off. Pick a site from the list to open its details.
+              </p>
+            </div>
+          </div>
+        ) : webgl === null ? (
+          <div className="grid h-[62vh] min-h-[420px] place-items-center rounded-2xl bg-[#cfd8de] text-sm font-medium text-slate-600 lg:h-[calc(100dvh-15rem)]" role="status">
+            Opening the map…
+          </div>
+        ) : (
+          <City3dMap sites={mapSites} focusId={focusId} onSelect={setFocusId} layers={layers} className="h-[62vh] min-h-[420px] lg:h-[calc(100dvh-15rem)]" />
+        )}
         <aside className="flex min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]">
-          <h2 className="px-1 pb-1.5 text-sm font-bold text-foreground">Show on the map</h2>
-          <div className="mb-3 flex flex-wrap gap-1.5 px-1">
+          {webgl ? <h2 className="px-1 pb-1.5 text-sm font-bold text-foreground">Show on the map</h2> : null}
+          <div className={cn("mb-3 flex flex-wrap gap-1.5 px-1", !webgl && "hidden")}>
             {([["signals", "Signals"], ["junctions", "Chowks"], ["flyovers", "Flyovers"]] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -67,7 +110,7 @@ export default function City3dPage() {
               </button>
             ))}
           </div>
-          <h2 className="px-1 pb-2 text-sm font-bold text-foreground">Fly to a site</h2>
+          <h2 className="px-1 pb-2 text-sm font-bold text-foreground">{webgl === false ? "Our sites" : "Fly to a site"}</h2>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {sites.map((s) => (
               <li key={s.id}>
