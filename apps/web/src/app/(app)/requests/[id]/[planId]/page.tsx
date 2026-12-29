@@ -30,6 +30,7 @@ import {
 } from "@skyarc/shared";
 import { MediaPlanDetailSkeleton } from "@/components/ui/skeleton";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { completedPlanWarning } from "@/lib/plan-delete-warning";
 
 interface RequestItem {
   id: string;
@@ -474,7 +475,7 @@ export default function RequestDetailPage() {
       <ConfirmModal
         open={deleteOpen}
         title="Delete request"
-        description={`Delete "${title}"? Holds will be released.`}
+        description={`Delete "${title}"? Holds will be released.${completedPlanWarning(plan.lifecycleStatus ?? plan.campaign?.lifecycleStatus)}`}
         confirmLabel="Delete request"
         danger
         busy={deleteMutation.isPending}

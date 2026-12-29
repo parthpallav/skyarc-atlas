@@ -499,6 +499,7 @@ export {
   campaignLifecycleLabel,
   campaignLifecycleDisplayLabel,
   isCampaignPlanningLocked,
+  isPlanDeleteLocked,
   campaignPlanningLockMessage,
   type SiteRequestKind,
   type CampaignLifecycleStatus,

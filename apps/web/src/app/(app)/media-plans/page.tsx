@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, CalendarDays, MapPin, PanelsTopLeft, Pencil, Search, Trash2, X, Clock3 } from "lucide-react";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { completedPlanWarning } from "@/lib/plan-delete-warning";
 import { OpenLink } from "@/components/open-link";
 import { BudgetFigure } from "@/components/budget-figure";
 import { SiteStrip, type PreviewSite } from "@/components/site-strip";
@@ -36,6 +37,7 @@ interface MediaPlanListRow {
     name: string;
     startDate?: string | null;
     endDate?: string | null;
+    lifecycleStatus?: string | null;
     advertiser?: { name: string };
   };
   _count?: { items: number };
@@ -97,7 +99,7 @@ export default function MediaPlansPage() {
   const [listFilter, setListFilter] = useState<ListFilter>("ALL");
 
   const queryClient = useQueryClient();
-  const [deleteTarget, setDeleteTarget] = useState<{ campaignId: string; id: string; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ campaignId: string; id: string; name: string; lifecycleStatus?: string | null } | null>(null);
   const deleteMutation = useMutation({
     mutationFn: async (target: { campaignId: string; id: string }) => {
       const client = createWebApiClient();
@@ -362,7 +364,7 @@ export default function MediaPlansPage() {
                       type="button"
                       className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
                       disabled={deleteMutation.isPending}
-                      onClick={() => setDeleteTarget({ campaignId: plan.campaignId, id: plan.id, name: plan.name })}
+                      onClick={() => setDeleteTarget({ campaignId: plan.campaignId, id: plan.id, name: plan.name, lifecycleStatus: plan.campaign?.lifecycleStatus })}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden />
                       Delete
@@ -378,7 +380,7 @@ export default function MediaPlansPage() {
       <ConfirmModal
         open={Boolean(deleteTarget)}
         title="Delete media plan"
-        description={deleteTarget ? `Delete "${deleteTarget.name}"? This cannot be undone.` : undefined}
+        description={deleteTarget ? `Delete "${deleteTarget.name}"? This cannot be undone.${completedPlanWarning(deleteTarget.lifecycleStatus)}` : undefined}
         confirmLabel="Delete plan"
         danger
         busy={deleteMutation.isPending}
