@@ -11,6 +11,9 @@ import { useTraffic } from './traffic.js'
 import { SIGHTS, sightPos } from './sights.js'
 import { Q, markStable } from './quality.js'
 
+/** The city built on an earlier visit, so coming back to the map does not rebuild it. */
+let builtCity = null
+
 export default function CityApp({ sites = [], highlightIds = [], activeSiteId = null, onSelectSite, hideOverlay = false, theme, places = [], activePlaceId = null, onSelectPlace }) {
   const [error, setError] = useState(null)
   const [override, setOverride] = useState('live')
@@ -35,20 +38,25 @@ export default function CityApp({ sites = [], highlightIds = [], activeSiteId = 
   const toggleTop = () => { sendView(topView ? 'tilt' : 'top'); setTopView((v) => !v) }
   const [searchPin, setSearchPin] = useState(null)
 
-  const [city, setCity] = useState(null)
+  const [city, setCity] = useState(() => (builtCity ? hydrateFull({ ...builtCity.full }, hydrateBase({ ...builtCity.base })) : null))
   const [progress, setProgress] = useState('Building Rajkot…')
   useEffect(() => {
+    if (builtCity) return
     const worker = new Worker(new URL('./city/worker.js', import.meta.url), { type: 'module' })
     let base = null
+    let rawBase = null
     worker.onmessage = ({ data }) => {
       if (data.progress) setProgress(data.progress)
       else if (data.error) setError(data.error)
       else if (data.city) {
         if (data.phase === 'base') {
+          rawBase = { ...data.city } // hydrating rewrites the object, so keep the original
           base = hydrateBase(data.city)
           setCity(base)
           setProgress('Loading buildings…')
         } else {
+          // Kept for the next visit. Not on phones, where the memory is needed.
+          if (!Q.lite) builtCity = { base: rawBase, full: { ...data.city } }
           setCity(hydrateFull(data.city, base))
           worker.terminate()
         }

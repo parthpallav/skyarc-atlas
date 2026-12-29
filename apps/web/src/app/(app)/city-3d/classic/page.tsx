@@ -1,5 +1,6 @@
 "use client";
 
+import { isInRajkot } from "@/lib/city3d-sites";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -7,8 +8,10 @@ import { MapPin } from "lucide-react";
 import { createWebApiClient, listAllLocations } from "@/lib/api";
 import { useCity3dConfig } from "@/hooks/use-city3d-config";
 import { usePermissions } from "@/hooks/use-permissions";
-import { visiblePlaces, withIcons, withLogos } from "@/lib/hoarding";
+import { visiblePlaces, withIcons } from "@/lib/hoarding";
 import { placesOnMap } from "@/lib/site-highlights";
+import { useLiveMapAds } from "@/hooks/use-live-map-ads";
+import { withAds } from "@/lib/board-player";
 import { PageHeader } from "@/components/page-header";
 import { City3dMap, DEFAULT_CITY_LAYERS, type CityLayers, type CitySite } from "@/components/city-3d-map";
 import { hasWebGl } from "@/lib/city3d-ui";
@@ -23,8 +26,6 @@ interface SiteRow {
   primaryFace?: { widthFt?: number | null; heightFt?: number | null } | null;
 }
 
-// The Rajkot data covers this box. Sites in other cities would be off the map.
-const RAJKOT_AREA = { south: 22.255, north: 22.345, west: 70.72, east: 70.865 };
 
 const hasPoint = (row: SiteRow): row is SiteRow & { latitude: number; longitude: number } =>
   Number.isFinite(row.latitude) && Number.isFinite(row.longitude);
@@ -46,8 +47,7 @@ export default function City3dPage() {
         .filter(hasPoint)
         .filter(
           (r) =>
-            r.latitude >= RAJKOT_AREA.south && r.latitude <= RAJKOT_AREA.north &&
-            r.longitude >= RAJKOT_AREA.west && r.longitude <= RAJKOT_AREA.east,
+            isInRajkot(r.latitude, r.longitude),
         )
         .map((r) => ({ id: r.id, name: r.name, latitude: r.latitude, longitude: r.longitude, widthFt: r.primaryFace?.widthFt, heightFt: r.primaryFace?.heightFt, faces: r.faceCount })),
     [data],
@@ -55,21 +55,17 @@ export default function City3dPage() {
   const focused = sites.find((s) => s.id === focusId);
   const { isInternal } = usePermissions();
   const [showLogos, setShowLogos] = useState(true);
-  const logosQuery = useQuery({
-    queryKey: ["location-map-logos"],
-    enabled: isInternal,
-    queryFn: async () => (await createWebApiClient().getLocationMapLogos()).data,
-  });
+  const liveQuery = useLiveMapAds(isInternal);
   const { data: config } = useCity3dConfig();
   // Our sites, then the highlighted places, all as hoardings.
   const mapSites: CitySite[] = useMemo(
     () => [
-      ...withIcons(withLogos(sites, logosQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}),
+      ...withIcons(withAds(sites, liveQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}),
       ...visiblePlaces(placesOnMap(config?.places ?? []), null).map((p) => ({
         id: `place:${p.id}`, name: p.name, latitude: p.latitude, longitude: p.longitude, logos: p.logo ? [p.logo] : [],
       })),
     ],
-    [sites, logosQuery.data, config?.places, config?.siteIcons, isInternal, showLogos],
+    [sites, liveQuery.data, config?.places, config?.siteIcons, isInternal, showLogos],
   );
 
   return (
@@ -95,7 +91,7 @@ export default function City3dPage() {
         <aside className="flex min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]">
           {webgl ? <h2 className="px-1 pb-1.5 text-sm font-bold text-foreground">Show on the map</h2> : null}
           <div className={cn("mb-3 flex flex-wrap gap-1.5 px-1", !webgl && "hidden")}>
-            {([["signals", "Signals"], ["junctions", "Chowks"], ["flyovers", "Flyovers"]] as const).map(([key, label]) => (
+            {([["buildings", "Buildings"], ["signals", "Signals"], ["junctions", "Chowks"], ["flyovers", "Flyovers"]] as const).map(([key, label]) => (
               <button
                 key={key}
                 type="button"

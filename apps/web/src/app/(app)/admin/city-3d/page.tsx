@@ -13,7 +13,9 @@ import { PlacesEditor } from "@/components/city3d-studio/places-editor";
 import { SitesEditor } from "@/components/city3d-studio/sites-editor";
 import { isInRajkot, type StudioSite } from "@/lib/city3d-sites";
 import { placesOnMap, siteIdForPlace, sitePlaceId, withFeatured } from "@/lib/site-highlights";
-import { withIcons, withLogos } from "@/lib/hoarding";
+import { useLiveMapAds } from "@/hooks/use-live-map-ads";
+import { postersBySite, withAds } from "@/lib/board-player";
+import { withIcons } from "@/lib/hoarding";
 import { CITY3D_CONFIG_KEY, useCity3dConfig } from "@/hooks/use-city3d-config";
 import { usePermissions } from "@/hooks/use-permissions";
 
@@ -51,16 +53,14 @@ export default function AdminCity3dPage() {
     queryFn: () => listAllLocations<SiteRow>({}),
     staleTime: 5 * 60_000,
   });
-  const logosQuery = useQuery({
-    queryKey: ["location-map-logos"],
-    queryFn: async () => (await createWebApiClient().getLocationMapLogos()).data,
-  });
+  const liveQuery = useLiveMapAds();
+  const posters = useMemo(() => postersBySite(liveQuery.data ?? {}), [liveQuery.data]);
   const siteIcons = draft.siteIcons ?? {};
   // The preview shows the sites the way the page will: with your logos and your marker choices.
   const previewSites = useMemo(
     () =>
       withFeatured(withIcons(
-        withLogos(
+        withAds(
           (sitesQuery.data ?? [])
             .filter((r) => isInRajkot(r.latitude, r.longitude))
             .map((r) => ({
@@ -73,12 +73,12 @@ export default function AdminCity3dPage() {
               heightFt: r.primaryFace?.heightFt,
               faces: r.faceCount,
             })),
-          logosQuery.data ?? {},
+          liveQuery.data ?? {},
           true,
         ),
         siteIcons,
       ), draft.places),
-    [sitesQuery.data, logosQuery.data, siteIcons, draft.places],
+    [sitesQuery.data, liveQuery.data, siteIcons, draft.places],
   );
 
   const dirty = useMemo(
@@ -132,7 +132,7 @@ export default function AdminCity3dPage() {
           <PlacesEditor
             places={draft.places}
             sites={sitesQuery.data ?? []}
-            siteLogos={logosQuery.data}
+            siteLogos={posters}
             sitesLoading={sitesQuery.isLoading}
             activeId={activePlaceId ?? (activeSiteId ? sitePlaceId(activeSiteId) : null)}
             onChange={(places) => setDraft((d) => ({ ...d, places }))}

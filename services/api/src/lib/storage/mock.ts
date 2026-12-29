@@ -1,7 +1,7 @@
 import type { StorageProvider } from "./types.js";
 
 export function createMockStorage(): StorageProvider {
-  const objects = new Map<string, { contentType: string; byteSize: number }>();
+  const objects = new Map<string, { contentType: string; byteSize: number; body?: Buffer }>();
 
   return {
     async createPresignedUpload(input) {
@@ -19,6 +19,7 @@ export function createMockStorage(): StorageProvider {
       objects.set(input.key, {
         contentType: input.contentType,
         byteSize: input.body.length,
+        body: input.body,
       });
     },
 
@@ -26,6 +27,10 @@ export function createMockStorage(): StorageProvider {
       const obj = objects.get(key);
       if (!obj) return null;
       return { contentType: obj.contentType, byteSize: obj.byteSize };
+    },
+
+    async getObject(key) {
+      return objects.get(key)?.body ?? null;
     },
 
     async createPresignedDownload(key) {

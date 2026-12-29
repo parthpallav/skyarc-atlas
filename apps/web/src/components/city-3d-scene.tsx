@@ -1,5 +1,6 @@
 "use client";
 
+import type { LiveScreen } from "@/lib/board-player";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Component, useEffect, useState } from "react";
@@ -25,8 +26,8 @@ export interface CityScene3dSite {
   /** Brand logo for the hoarding. Null shows the Skyarc logo. */
   /** Brand logos on this site's board. More than one take turns. */
   logos?: string[];
-  /** Seconds each of those logos stays up, in the same order. */
-  logoSeconds?: number[];
+  /** What each screen shows now, in label order. */
+  screens?: LiveScreen[];
   /** Manual marker design chosen by an admin. Missing means automatic. */
   iconKind?: "wide" | "tall" | "double" | "butterfly" | "vshape";
   /** An admin highlighted this site. It stays lit when a plan is picked. */

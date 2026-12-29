@@ -21,6 +21,19 @@ export interface ApiErrorBody {
   };
 }
 
+export interface MapAdInput {
+  screenId: string;
+  slot: number;
+  brandName: string;
+  startsOn: string;
+  endsOn: string | null;
+  seconds: number;
+  fit: "fit" | "fill" | "stretch";
+  /** Still picture of the artwork, as a data URL. */
+  poster: string;
+}
+export type MapAdEntry = MapAdInput & { id: string; mediaType: string | null };
+
 export class ApiClient {
   private refreshPromise: Promise<string | null> | null = null;
 
@@ -113,7 +126,7 @@ export class ApiClient {
     }
     if (!response.ok) {
       const err = body as ApiErrorBody;
-      throw new Error(err.error?.message ?? "API request failed");
+      throw Object.assign(new Error(err.error?.message ?? "API request failed"), { status: response.status });
     }
     return body as ApiResponse<T>;
   }
@@ -287,6 +300,18 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify({ surface }),
     });
+  }
+
+  /** One heartbeat for every site on screen. */
+  async touchLocationsPresence(ids: string[], surface?: "list" | "detail" | "map") {
+    try {
+      return await this.request<{ recorded: number }>("/locations/presence", { method: "POST", body: JSON.stringify({ ids, surface }) });
+    } catch (error) {
+      // The web app can be deployed before the API: an older API only takes one site at a time.
+      if ((error as { status?: number }).status !== 404) throw error;
+      const results = await Promise.allSettled(ids.slice(0, 12).map((id) => this.touchLocationPresence(id, surface)));
+      return { data: { recorded: results.filter((r) => r.status === "fulfilled").length } };
+    }
   }
 
   /** Batch: live explorers + draft/proposed plan counts for conversion signals. */
@@ -931,6 +956,39 @@ export class ApiClient {
       method: "PATCH",
       body: JSON.stringify(data),
     });
+  }
+
+  getLiveMapAds(day?: string) {
+    return this.request<Record<string, { screens: { screenId: string; label: string; slots: MapAdEntry[] }[] }>>(`/map-ads/live${day ? `?day=${day}` : ""}`);
+  }
+
+  getLocationMapAds(id: string) {
+    return this.request<{ screens: { screenId: string; label: string; slotCount: number }[]; ads: MapAdEntry[] }>(`/locations/${id}/map-ads`);
+  }
+
+  createMapAd(body: MapAdInput) {
+    return this.request<MapAdEntry>("/map-ads", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  updateMapAd(id: string, changes: Partial<Omit<MapAdInput, "screenId">>) {
+    return this.request<MapAdEntry>(`/map-ads/${id}`, { method: "PATCH", body: JSON.stringify(changes) });
+  }
+
+  removeMapAd(id: string) {
+    return this.request<{ removed: boolean }>(`/map-ads/${id}`, { method: "DELETE" });
+  }
+
+  restoreMapAd(id: string) {
+    return this.request<{ restored: boolean }>(`/map-ads/${id}/restore`, { method: "POST" });
+  }
+
+  /** Attaches a GIF or video to an entry. */
+  putMapAdMedia(id: string, file: Blob) {
+    return this.request<{ saved: boolean }>(`/map-ads/${id}/media`, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+  }
+
+  getMapAdMedia(id: string) {
+    return this.requestBlob(`/map-ads/${id}/media`);
   }
 
   getLocationMapLogos() {

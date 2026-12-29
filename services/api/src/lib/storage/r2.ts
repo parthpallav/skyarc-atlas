@@ -63,6 +63,16 @@ export function createR2Storage(env: Env): StorageProvider {
       }
     },
 
+    async getObject(key: string): Promise<Buffer | null> {
+      try {
+        const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        return result.Body ? Buffer.from(await result.Body.transformToByteArray()) : null;
+      } catch (error) {
+        if ((error as Error).name === "NoSuchKey") return null;
+        throw error;
+      }
+    },
+
     async createPresignedDownload(key: string): Promise<string> {
       const command = new GetObjectCommand({ Bucket: bucket, Key: key });
       return getSignedUrl(client, command, { expiresIn: 3600 });

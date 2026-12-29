@@ -26,11 +26,16 @@ function load(url: string): Promise<HTMLImageElement | null> {
 /** A logo that fails to load gives the Skyarc one. */
 const loadLogo = async (src?: string) => (src ? ((await load(src)) ?? load(DEFAULT_HOARDING_LOGO)) : load(DEFAULT_HOARDING_LOGO));
 
-/** Everything one marker needs before it can be painted. With several logos, each screen shows the next one. */
-export async function loadParts(kind: PoleKind, logos: readonly string[], slot: number) {
-  const picks = POLES[kind].screens.map((_, i) => (logos.length ? logos[(slot + i) % logos.length] : undefined));
-  const [board, faces] = await Promise.all([load(POLES[kind].src), Promise.all(picks.map(loadLogo))]);
+/** Everything one marker needs before it can be painted: its pole and one picture per face. */
+export async function loadParts(kind: PoleKind, pictures: readonly (string | undefined)[]) {
+  const [board, faces] = await Promise.all([load(POLES[kind].src), Promise.all(POLES[kind].screens.map((_, i) => loadLogo(pictures[i])))]);
   return { board, faces };
+}
+
+/** Natural size of anything that can be drawn: an image, a video or a decoded frame. */
+function sizeOf(source: CanvasImageSource) {
+  const s = source as { videoWidth?: number; videoHeight?: number; width: number; height: number };
+  return { width: s.videoWidth || Number(s.width), height: s.videoHeight || Number(s.height) };
 }
 
 export function createIconCanvas(kind: PoleKind): HTMLCanvasElement {
@@ -44,7 +49,7 @@ export function createIconCanvas(kind: PoleKind): HTMLCanvasElement {
 type Screen = { tl: readonly number[]; tr: readonly number[]; bl: readonly number[]; br: readonly number[] };
 
 /** Draws the logo on a flat face first, then lays it onto the screen in upright strips. */
-function paintScreen(ctx: CanvasRenderingContext2D, screen: Screen, image: HTMLImageElement, fit: ArtworkFit, ratio: number) {
+function paintScreen(ctx: CanvasRenderingContext2D, screen: Screen, image: CanvasImageSource, fit: ArtworkFit, ratio: number) {
   const { tl, tr, bl, br } = screen;
   const face = document.createElement("canvas");
   // The flat face has the board's true shape; a board seen at an angle squeezes it, never crops it.
@@ -54,7 +59,7 @@ function paintScreen(ctx: CanvasRenderingContext2D, screen: Screen, image: HTMLI
   if (!flat) return;
   flat.fillStyle = "#f6f7f9";
   flat.fillRect(0, 0, face.width, face.height);
-  const at = placeArtwork(fit, image.width, image.height, face.width, face.height);
+  const at = placeArtwork(fit, sizeOf(image).width, sizeOf(image).height, face.width, face.height);
   flat.drawImage(image, at.x, at.y, at.width, at.height);
   const from = face.width / STRIPS;
   const step = (tr[0] - tl[0]) / STRIPS;
@@ -69,7 +74,7 @@ function paintScreen(ctx: CanvasRenderingContext2D, screen: Screen, image: HTMLI
 export function paintHoarding(
   canvas: HTMLCanvasElement,
   kind: PoleKind,
-  { board, faces, frame, highlight, fit = "fit" }: Awaited<ReturnType<typeof loadParts>> & { frame: string; highlight: boolean; fit?: ArtworkFit },
+  { board, faces, fits, frame, highlight }: { board: HTMLImageElement | null; faces: readonly (CanvasImageSource | null)[]; fits: readonly ArtworkFit[]; frame: string; highlight: boolean },
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -85,6 +90,6 @@ export function paintHoarding(
   if (board) ctx.drawImage(board, 0, 0, pole.width, pole.height);
   pole.screens.forEach((screen, i) => {
     const image = faces[i];
-    if (image) paintScreen(ctx, screen, image, fit, pole.artwork.width / pole.artwork.height);
+    if (image) paintScreen(ctx, screen, image, fits[i] ?? "fit", pole.artwork.width / pole.artwork.height);
   });
 }

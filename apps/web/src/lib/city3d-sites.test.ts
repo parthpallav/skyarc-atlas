@@ -62,3 +62,10 @@ describe("isInRajkot", () => {
     expect(isInRajkot(Number.NaN, 70.8)).toBe(false);
   });
 });
+
+describe("sites just past the city data", () => {
+  it("still shows a site on the southern edge, such as Pradhyuman Lawns", () => {
+    expect(isInRajkot(22.25264974633064, 70.75575310374353)).toBe(true);
+    expect(isInRajkot(22.2, 70.75)).toBe(false);
+  });
+});

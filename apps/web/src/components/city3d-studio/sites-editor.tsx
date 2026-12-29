@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ImageIcon, Search } from "lucide-react";
-import { isDigitalInventoryType } from "@skyarc/shared";
-import { createWebApiClient } from "@/lib/api";
-import { LocationMapLogoEditor } from "@/components/location-map-logo-editor";
+import { PositionEditor } from "@/components/city3d-studio/position-editor";
+import { MapAdPanel } from "@/components/map-ad-panel";
+import { useLiveMapAds } from "@/hooks/use-live-map-ads";
+import { postersBySite } from "@/lib/board-player";
 import { filterSites, setSiteIcon, siteIconState, type SiteIcons, type StudioSite } from "@/lib/city3d-sites";
 import { POLES, iconKindLabel, poleKind, type PoleKind } from "@/lib/hoarding";
 import { cn } from "@/lib/utils";
@@ -21,14 +21,13 @@ interface SitesEditorProps {
 
 const KINDS = Object.keys(POLES) as PoleKind[];
 
-/** Every site in one list: find it, pick its marker design, and change its brand logos. */
+/** Every site in one list: find it, pick its marker design, set its position, and change its ads. */
 export function SitesEditor({ sites, icons, activeId, loading = false, onIconsChange, onFocus }: SitesEditorProps) {
   const [query, setQuery] = useState("");
   const [logoOpenId, setLogoOpenId] = useState<string | null>(null);
-  const logosQuery = useQuery({
-    queryKey: ["location-map-logos"],
-    queryFn: async () => (await createWebApiClient().getLocationMapLogos()).data,
-  });
+  const [positionOpenId, setPositionOpenId] = useState<string | null>(null);
+  const liveQuery = useLiveMapAds();
+  const posters = postersBySite(liveQuery.data ?? {});
   const shown = filterSites(sites, query);
 
   return (
@@ -36,7 +35,7 @@ export function SitesEditor({ sites, icons, activeId, loading = false, onIconsCh
       <div>
         <h2 id="sites-heading" className="text-sm font-bold text-slate-900">Our sites</h2>
         <p className="mt-1 text-xs text-muted">
-          Pick how each site's marker looks and change its brand logos. Leave the design on <b>Automatic</b> and it follows the site's screens and size.
+          Pick how each site's marker looks and change its ads. Leave the design on <b>Automatic</b> and it follows the site's screens and size.
         </p>
       </div>
       <label className="relative block">
@@ -57,7 +56,7 @@ export function SitesEditor({ sites, icons, activeId, loading = false, onIconsCh
         {shown.map((site) => {
           const { kind, manual } = siteIconState(site, icons);
           const autoKind = poleKind(site.primaryFace?.widthFt, site.primaryFace?.heightFt, site.faceCount);
-          const thumb = logosQuery.data?.[site.id]?.logos?.[0];
+          const thumb = posters[site.id]?.logos[0];
           const open = logoOpenId === site.id;
           return (
             <li key={site.id} className={cn("rounded-xl border p-2.5", activeId === site.id ? "border-primary bg-primary/5" : "border-border bg-card")}>
@@ -92,26 +91,29 @@ export function SitesEditor({ sites, icons, activeId, loading = false, onIconsCh
                 {manual ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Chosen by you</span> : null}
                 <button
                   type="button"
-                  aria-expanded={open}
-                  onClick={() => setLogoOpenId(open ? null : site.id)}
+                  aria-expanded={positionOpenId === site.id}
+                  onClick={() => { setPositionOpenId(positionOpenId === site.id ? null : site.id); onFocus(site.id); }}
                   className="ml-auto rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  {open ? "Close logos" : "Brand logos"}
+                  {positionOpenId === site.id ? "Close position" : "Position"}
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setLogoOpenId(open ? null : site.id)}
+                  className="rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  {open ? "Close ads" : "Ads"}
                 </button>
               </div>
+              {positionOpenId === site.id ? (
+                <div className="mt-2">
+                  <PositionEditor key={site.id} siteId={site.id} latitude={site.latitude} longitude={site.longitude} />
+                </div>
+              ) : null}
               {open ? (
                 <div className="mt-2">
-                  <LocationMapLogoEditor
-                    key={site.id}
-                    locationId={site.id}
-                    digital={Boolean(site.inventoryTypes?.some(isDigitalInventoryType))}
-                    widthFt={site.primaryFace?.widthFt}
-                    heightFt={site.primaryFace?.heightFt}
-                    faces={site.faceCount}
-                    slotHint={site.primaryFace?.slotCapacity}
-                    iconKind={manual ? kind : undefined}
-                    compact
-                  />
+                  <MapAdPanel key={site.id} locationId={site.id} />
                 </div>
               ) : null}
             </li>

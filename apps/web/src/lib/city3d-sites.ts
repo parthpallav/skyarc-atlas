@@ -36,8 +36,8 @@ export function setSiteIcon(icons: SiteIcons, siteId: string, kind: PoleKind | n
   return kind ? { ...rest, [siteId]: kind } : rest;
 }
 
-/** The Rajkot data covers this box. Sites in other cities would be off the map. */
-const RAJKOT_AREA = { south: 22.255, north: 22.345, west: 70.72, east: 70.865 } as const;
+/** The city data, plus about 1 km to the south where we have a site. Other cities would be off the map. */
+const RAJKOT_AREA = { south: 22.245, north: 22.345, west: 70.72, east: 70.865 } as const;
 
 export function isInRajkot(latitude: number | null | undefined, longitude: number | null | undefined): boolean {
   if (typeof latitude !== "number" || typeof longitude !== "number") return false;

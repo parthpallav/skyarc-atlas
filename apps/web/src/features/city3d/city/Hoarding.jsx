@@ -1,17 +1,17 @@
 /* eslint-disable */
 // Atlas addition. A hoarding marker that always faces the viewer and stays the same size on screen.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { CanvasTexture, SRGBColorSpace, Vector3 } from 'three'
 import ScreenLabel from './ScreenLabel.jsx'
 import { sightLabelSpec } from '@/lib/screen-label'
-import { POLES, hoardingTag, markerCanvas, markerHeight, resolvePoleKind } from '@/lib/hoarding'
-import { createIconCanvas, loadParts, paintHoarding } from '@/lib/hoarding-icon'
-import { useLogoSlot } from '@/hooks/use-logo-slot'
+import { POLES, hoardingTag, markerCanvas, markerHeight, markerScale, resolvePoleKind } from '@/lib/hoarding'
+import { createIconCanvas } from '@/lib/hoarding-icon'
+import { boardFaces, startBoard } from '@/lib/board-player'
 
 const spot = new Vector3()
 
-function useIconTexture({ kind, logos, slot, fit, frame, highlight }) {
+function useIconTexture({ id, kind, faces, frame, highlight, size }) {
   const invalidate = useThree((s) => s.invalidate)
   const texture = useMemo(() => {
     const t = new CanvasTexture(createIconCanvas(kind))
@@ -19,26 +19,21 @@ function useIconTexture({ kind, logos, slot, fit, frame, highlight }) {
     t.anisotropy = 4
     return t
   }, [kind])
-  const logoKey = logos.map((l) => l.length + l.slice(-16)).join(',')
-  useEffect(() => {
-    let live = true
-    loadParts(kind, logos, slot).then((parts) => {
-      if (!live) return
-      paintHoarding(texture.image, kind, { ...parts, fit, frame, highlight })
-      texture.needsUpdate = true
-      invalidate()
-    })
-    return () => { live = false }
-  }, [kind, logoKey, slot, fit, frame, highlight, texture, invalidate])
+  const facesKey = faces.map((f) => f.map((s) => `${s.src.slice(-16)}${s.seconds}${s.fit}${s.media?.id ?? ''}`).join()).join('|')
+  useEffect(() => startBoard(texture.image, {
+    id, kind, faces, frame, highlight, size: () => size.current,
+    onPaint: () => { texture.needsUpdate = true; invalidate() },
+  }), [id, kind, facesKey, frame, highlight, texture, invalidate, size])
   useEffect(() => () => texture.dispose(), [texture])
   return texture
 }
 
-export default function Hoarding({ pos, logos = [], logoSeconds = [], logoFit, label, number, labelClass, frame = '#23262d', highlight, active, onClick, widthFt, heightFt, faces, iconKind }) {
+export default function Hoarding({ pos, logos = [], logoFit, screens, label, number, labelClass, frame = '#23262d', highlight, active, onClick, widthFt, heightFt, faces, iconKind }) {
   const kind = resolvePoleKind(iconKind, widthFt, heightFt, faces)
   const layout = markerCanvas(kind)
-  const slot = useLogoSlot(logoSeconds)
-  const texture = useIconTexture({ kind, logos, slot, fit: logoFit, frame, highlight })
+  const id = useId()
+  const size = useRef(0)
+  const texture = useIconTexture({ id, kind, faces: boardFaces(kind, { screens, logos, fit: logoFit }), frame, highlight, size })
   const [hovered, setHovered] = useState(false)
   const gl = useThree((s) => s.gl)
   const viewHeight = useThree((s) => s.size.height)
@@ -53,11 +48,13 @@ export default function Hoarding({ pos, logos = [], logoSeconds = [], logoFit, l
   useFrame(({ camera }) => {
     spot.set(pos[0], 2, pos[1])
     const perPixel = (2 * camera.position.distanceTo(spot) * Math.tan((camera.fov * Math.PI) / 360)) / viewHeight
-    const next = markerHeight(perPixel, POLES[kind].metres, viewHeight)
+    const next = Math.round(markerHeight(perPixel, POLES[kind].metres, viewHeight) * markerScale(kind))
     if (next !== tall) setTall(next)
   })
   const height = tall * (hovered || active ? 1.15 : 1)
   // With size attenuation off, a sprite's scale is a share of the view height, whatever the distance.
+  // A board off screen should not take one of the moving places.
+  size.current = active ? Infinity : height
   const unit = (2 * Math.tan((fov * Math.PI) / 360) * height) / viewHeight
   const tag = hoardingTag({ name: label, number: number ?? null, hovered, active })
   return (

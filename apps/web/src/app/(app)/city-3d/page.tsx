@@ -1,5 +1,6 @@
 "use client";
 
+import { isInRajkot } from "@/lib/city3d-sites";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -11,10 +12,12 @@ import { cn } from "@/lib/utils";
 import { useCity3dConfig } from "@/hooks/use-city3d-config";
 import { canGoFullscreen, countPlanSitesOutsideCity, outsideCityNote, planOptionLabel } from "@/lib/city3d-ui";
 import { usePermissions } from "@/hooks/use-permissions";
-import { withIcons, withLogos } from "@/lib/hoarding";
+import { withIcons } from "@/lib/hoarding";
 import { placesOnMap, withFeatured } from "@/lib/site-highlights";
-import { LocationMapLogoEditor } from "@/components/location-map-logo-editor";
-import { isDigitalInventoryType } from "@skyarc/shared";
+import { MapAdPanel } from "@/components/map-ad-panel";
+import { useLiveMapAds } from "@/hooks/use-live-map-ads";
+import { withAds } from "@/lib/board-player";
+import { } from "@skyarc/shared";
 
 interface SiteRow {
   id: string;
@@ -38,16 +41,9 @@ interface PlanDetail {
   items?: { location?: { id: string } }[];
 }
 
-// The Rajkot data covers this box. Sites in other cities would be off the map.
-const RAJKOT_AREA = { south: 22.255, north: 22.345, west: 70.72, east: 70.865 };
 
 const inRajkot = (r: SiteRow): r is SiteRow & { latitude: number; longitude: number } =>
-  Number.isFinite(r.latitude) &&
-  Number.isFinite(r.longitude) &&
-  (r.latitude as number) >= RAJKOT_AREA.south &&
-  (r.latitude as number) <= RAJKOT_AREA.north &&
-  (r.longitude as number) >= RAJKOT_AREA.west &&
-  (r.longitude as number) <= RAJKOT_AREA.east;
+  isInRajkot(r.latitude, r.longitude);
 
 export default function City3dPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -86,11 +82,8 @@ export default function City3dPage() {
     staleTime: 5 * 60_000,
   });
   const [showLogos, setShowLogos] = useState(true);
-  const logosQuery = useQuery({
-    queryKey: ["location-map-logos"],
-    enabled: isInternal,
-    queryFn: async () => (await createWebApiClient().getLocationMapLogos()).data,
-  });
+  const [day, setDay] = useState("");
+  const liveQuery = useLiveMapAds(isInternal, day);
   const plansQuery = useQuery({
     queryKey: ["media-plans", ""],
     queryFn: async () => (await createWebApiClient().listMediaPlans(1, 100)).data as PlanRow[],
@@ -109,8 +102,8 @@ export default function City3dPage() {
     [sitesQuery.data],
   );
   const mapSites = useMemo(
-    () => withFeatured(withIcons(withLogos(sites, logosQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}), config?.places ?? []),
-    [sites, logosQuery.data, config?.siteIcons, config?.places, isInternal, showLogos],
+    () => withFeatured(withIcons(withAds(sites, liveQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}), config?.places ?? []),
+    [sites, liveQuery.data, config?.siteIcons, config?.places, isInternal, showLogos],
   );
   const highlightIds = useMemo(
     () => (planQuery.data?.items ?? []).map((i) => i.location?.id).filter((id): id is string => Boolean(id)),
@@ -121,7 +114,6 @@ export default function City3dPage() {
     return [...sites].sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
   }, [sites, highlightIds]);
   const active = sites.find((s) => s.id === activeId);
-  const activeDigital = Boolean(sitesQuery.data?.find((r) => r.id === activeId)?.inventoryTypes?.some(isDigitalInventoryType));
   const outsideNote = outsideCityNote(countPlanSitesOutsideCity(highlightIds, new Set(sites.map((s) => s.id))));
 
   return (
@@ -132,6 +124,11 @@ export default function City3dPage() {
         action={
           <div className="flex gap-2">
             {isInternal ? (
+              <>
+              <label className="flex items-center gap-1.5 text-xs font-semibold">
+                  Preview date
+                  <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="rounded-md border border-border bg-card px-2 py-1 text-slate-900" />
+                </label>
               <button
                 type="button"
                 onClick={() => setShowLogos((v) => !v)}
@@ -141,6 +138,7 @@ export default function City3dPage() {
               >
                 Brand logos: {showLogos ? "on" : "off"}
               </button>
+              </>
             ) : null}
             {isAdmin || isSuperAdmin ? (
               <Link href="/admin/city-3d" className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">
@@ -188,6 +186,12 @@ export default function City3dPage() {
           />
         </div>
         <aside className={cn("min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]", panelOpen ? "flex" : "hidden")}>
+          {active && isInternal && !isReadOnly ? (
+            <div className="mb-3 max-h-[45%] shrink-0 overflow-y-auto border-b border-border pb-3">
+              <h2 className="mb-1 text-sm font-bold text-slate-900">{active.name}</h2>
+              <MapAdPanel key={active.id} locationId={active.id} day={day} />
+            </div>
+          ) : null}
           <label htmlFor="plan-highlight" className="px-1 pb-1 text-sm font-bold text-foreground">
             Light up a plan
           </label>
@@ -233,11 +237,6 @@ export default function City3dPage() {
             })}
             {!sites.length ? <li className="px-2 py-3 text-sm text-slate-500">No Rajkot sites with a map position yet.</li> : null}
           </ul>
-          {active && isInternal && !isReadOnly ? (
-            <div className="mt-2">
-              <LocationMapLogoEditor key={active.id} locationId={active.id} digital={activeDigital} widthFt={active.widthFt} heightFt={active.heightFt} faces={active.faces} slotHint={active.slotCapacity} iconKind={config?.siteIcons?.[active.id]} compact />
-            </div>
-          ) : null}
           {active ? (
             <Link href={`/locations/${active.id}`} className="mt-2 rounded-lg bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground">
               Open {active.name}

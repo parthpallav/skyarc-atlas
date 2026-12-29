@@ -196,6 +196,10 @@ export const locationPresenceBodySchema = z.object({
   surface: z.enum(["list", "detail", "map"]).optional(),
 });
 
+export const locationPresenceBatchBodySchema = locationPresenceBodySchema.extend({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+});
+
 export const updateSkyarcLocationCommercialBodySchema = z.object({
   clientRateAmount: z.number().positive().optional(),
   ratePeriod: z.enum(["daily", "weekly", "monthly"]).optional(),
@@ -811,3 +815,23 @@ export const city3dConfigBodySchema = z
     message: "Two places share the same id",
     path: ["places"],
   });
+
+const mapAdDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2027-01-31")
+  .refine((d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "That date does not exist");
+
+const mapAdFields = {
+  slot: z.number().int().min(1).max(MAP_LOGO_MAX_SLOTS),
+  brandName: z.string().trim().max(80),
+  startsOn: mapAdDate,
+  endsOn: mapAdDate.nullable(),
+  seconds: z.number().int().min(1).max(300),
+  fit: z.enum(["fit", "fill", "stretch"]),
+  poster: siteLogoSchema,
+};
+
+/** One entry of the map's artwork schedule. The poster is the still picture of the artwork. */
+export const mapAdBodySchema = z.object({ screenId: z.string().uuid(), ...mapAdFields });
+export const mapAdPatchSchema = z.object(mapAdFields).partial();
+export const mapAdDaySchema = mapAdDate.optional();

@@ -5,9 +5,9 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
 import { cn } from "@/lib/utils";
-import { POLES, markerCanvas, markerHeight, resolvePoleKind, type PoleKind } from "@/lib/hoarding";
-import { createIconCanvas, loadParts, paintHoarding } from "@/lib/hoarding-icon";
-import { slotAt } from "@/lib/logo-slots";
+import { POLES, markerCanvas, markerHeight, markerScale, resolvePoleKind, type PoleKind } from "@/lib/hoarding";
+import { createIconCanvas } from "@/lib/hoarding-icon";
+import { boardFaces, startBoard, type LiveScreen } from "@/lib/board-player";
 
 export interface CitySite {
   id: string;
@@ -15,8 +15,7 @@ export interface CitySite {
   latitude: number;
   longitude: number;
   logos?: string[];
-  /** Seconds each of those logos stays up, in the same order. */
-  logoSeconds?: number[];
+  screens?: LiveScreen[];
   /** Manual marker design chosen by an admin. Missing means automatic. */
   iconKind?: PoleKind;
   logoFit?: "fit" | "fill" | "stretch";
@@ -34,14 +33,16 @@ export interface CityLayers {
   signals: boolean;
   junctions: boolean;
   flyovers: boolean;
+  buildings: boolean;
 }
-export const DEFAULT_CITY_LAYERS: CityLayers = { signals: true, junctions: true, flyovers: true };
+export const DEFAULT_CITY_LAYERS: CityLayers = { signals: true, junctions: true, flyovers: true, buildings: true };
 
 // Which map layers belong to each toggle.
 const LAYER_IDS: Record<keyof CityLayers, string[]> = {
   signals: ["signals"],
   junctions: ["junction-rings", "junction-names"],
   flyovers: ["flyover-names"],
+  buildings: ["buildings-3d"],
 };
 const LABEL_FONT = ["Open Sans Regular", "Arial Unicode MS Regular"];
 
@@ -76,7 +77,7 @@ const ROAD_COLOR: ExpressionSpecification = ["match", ["get", "t"], MAJOR_TYPES,
 function sizeMarkers(map: maplibregl.Map) {
   const metresPerPixel = (78_271.5 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / 2 ** map.getZoom();
   map.getContainer().querySelectorAll<HTMLCanvasElement>(".city-hoarding canvas").forEach((canvas) => {
-    const height = markerHeight(metresPerPixel, Number(canvas.dataset.metres), map.getContainer().clientHeight);
+    const height = Math.round(markerHeight(metresPerPixel, Number(canvas.dataset.metres), map.getContainer().clientHeight) * Number(canvas.dataset.scale));
     canvas.style.height = `${height}px`;
     canvas.style.width = `${Math.round(height * Number(canvas.dataset.ratio))}px`;
   });
@@ -232,13 +233,12 @@ export function City3dMap({
   }, []);
 
   // One hoarding per site, with its logo. Logos of a digital site take turns.
-  const key = sites.map((s) => `${s.id}:${s.latitude}:${s.longitude}:${s.widthFt}:${s.heightFt}:${s.logoFit}:${(s.logos ?? []).map((l) => l.length + l.slice(-12)).join(",")}:${(s.logoSeconds ?? []).join(",")}`).join("|");
+  const key = sites.map((s) => `${s.id}:${s.latitude}:${s.longitude}:${s.widthFt}:${s.heightFt}:${s.logoFit}:${(s.logos ?? []).map((l) => l.slice(-12)).join(",")}:${(s.screens ?? []).map((x) => x.slots.map((a) => `${a.id}.${a.seconds}.${a.fit}.${a.poster.slice(-12)}`).join(",")).join(";")}`).join("|");
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    let live = true;
     const created: maplibregl.Marker[] = [];
-    const painters: { paint: (slot?: number) => void; seconds: number[]; shown: number }[] = [];
+    const stops = new Map<string, () => void>();
     markers.current.clear();
     for (const site of sites) {
       const kind = resolvePoleKind(site.iconKind, site.widthFt, site.heightFt, site.faces);
@@ -246,16 +246,18 @@ export function City3dMap({
       const canvas = createIconCanvas(kind);
       canvas.dataset.metres = String(POLES[kind].metres);
       canvas.dataset.ratio = String(layout.width / layout.height);
-      const logos = site.logos ?? [];
-      const seconds = site.logoSeconds ?? [];
-      const paint = (slot = slotAt(Date.now(), seconds).index) => {
-        void loadParts(kind, logos, slot).then((parts) => {
-          if (live) paintHoarding(canvas, kind, { ...parts, fit: site.logoFit, frame: focused.current === site.id ? "#0d9488" : "#6d28d9", highlight: true });
-        });
+      canvas.dataset.scale = String(markerScale(kind));
+      const faces = boardFaces(kind, { screens: site.screens, logos: site.logos, fit: site.logoFit });
+      const paint = () => {
+        const chosen = focused.current === site.id;
+        stops.get(site.id)?.();
+        stops.set(site.id, startBoard(canvas, {
+          id: site.id, kind, faces, highlight: true, frame: chosen ? "#0d9488" : "#6d28d9",
+          size: () => (focused.current === site.id ? Infinity : canvas.clientHeight),
+        }));
       };
       repaint.current.set(site.id, paint);
       paint();
-      if (logos.length > 1) painters.push({ paint, seconds, shown: slotAt(Date.now(), seconds).index });
       const el = document.createElement("button");
       el.type = "button";
       el.setAttribute("aria-label", site.name);
@@ -268,25 +270,8 @@ export function City3dMap({
       created.push(new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([site.longitude, site.latitude]).addTo(map));
     }
     sizeMarkers(map);
-    let timer = 0;
-    // Each site changes logo when its own slot's seconds are up, so one timer waits for the soonest change.
-    const tick = () => {
-      const now = Date.now();
-      let wait = Infinity;
-      for (const p of painters) {
-        const { index, msLeft } = slotAt(now, p.seconds);
-        if (index !== p.shown) {
-          p.shown = index;
-          p.paint(index);
-        }
-        wait = Math.min(wait, msLeft);
-      }
-      timer = window.setTimeout(tick, Math.max(50, wait + 20));
-    };
-    if (painters.length) tick();
     return () => {
-      live = false;
-      window.clearTimeout(timer);
+      stops.forEach((stop) => stop());
       created.forEach((m) => m.remove());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

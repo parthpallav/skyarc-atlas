@@ -18,7 +18,7 @@ export default function SiteMarkers({ center, sites = [], highlightIds = [], act
         key={s.id}
         pos={s.p}
         logos={s.logos}
-        logoSeconds={s.logoSeconds}
+        screens={s.screens}
         logoFit={s.logoFit}
         widthFt={s.widthFt}
         heightFt={s.heightFt}

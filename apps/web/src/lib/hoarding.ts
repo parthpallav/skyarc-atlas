@@ -1,5 +1,4 @@
 /** Numbers for the City 3D hoarding markers. */
-import { playbackOf } from "./logo-slots";
 
 /** Largest box with the image's own shape that fits inside the face, centred. */
 export function fitContain(imageW: number, imageH: number, boxW: number, boxH: number) {
@@ -11,26 +10,7 @@ export function fitContain(imageW: number, imageH: number, boxW: number, boxH: n
 
 /** How artwork sits on the board: whole with a margin, cropped to cover it, or stretched to its edges. */
 export type ArtworkFit = "fit" | "fill" | "stretch";
-export interface SiteArtwork {
-  /** One per slot. An empty string is a slot with no logo. */
-  logos: string[];
-  /** Seconds each slot's logo stays up. Missing means 10 for every slot. */
-  seconds?: number[];
-  fit: ArtworkFit;
-}
 
-export function withLogos<T extends { id: string }>(sites: T[], artwork: Record<string, SiteArtwork>, show: boolean) {
-  return sites.map((s) => {
-    const mine = artwork[s.id];
-    const played = show && mine ? playbackOf(mine.logos, mine.seconds ?? []) : { logos: [] as string[], seconds: [] as number[] };
-    return {
-      ...s,
-      logos: played.logos,
-      logoSeconds: played.seconds,
-      logoFit: show ? (mine?.fit ?? "fit") : ("fit" as ArtworkFit),
-    };
-  });
-}
 
 /** What floats above a board. Names show only on hover or selection, so the map stays clear. */
 export function hoardingTag(input: { name: string; number: number | null; hovered: boolean; active: boolean }) {
@@ -154,6 +134,10 @@ export function markerHeight(metresPerPixel: number, metres: number, viewPx?: nu
   const ceiling = viewPx ? Math.max(MARKER_MAX_PX, Math.min(MARKER_MAX_ZOOMED_PX, Math.round(viewPx * 0.6))) : MARKER_MAX_PX;
   return Math.round(Math.min(ceiling, Math.max(52, metres / metresPerPixel)));
 }
+
+/** Two screens side by side are each half as wide, so those markers are drawn larger. */
+const DUAL_SCREEN_SCALE = 1.4;
+export const markerScale = (kind: PoleKind): number => (POLES[kind].screens.length > 1 ? DUAL_SCREEN_SCALE : 1);
 
 export function recommendedArtwork(kind: PoleKind) {
   return POLES[kind].artwork;

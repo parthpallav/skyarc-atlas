@@ -376,6 +376,7 @@ model Screen {
   specification ScreenSpecification?
   inventories   Inventory[]
   devices       Device[]
+  mapAds        MapAd[]
   externalIds   ScreenExternalId[]
 }
 
@@ -903,4 +904,30 @@ model SkyarcSqlMigration {
   appliedAt DateTime @default(now()) @map("applied_at")
 
   @@map("_skyarc_sql_migrations")
+}
+
+/// Artwork shown on one slot of one screen on the map, between two dates.
+model MapAd {
+  id              String    @id @default(uuid()) @db.Uuid
+  screenId        String    @db.Uuid
+  slot            Int
+  brandName       String    @default("")
+  /// YYYY-MM-DD in India time, both days included. No end means until changed.
+  startsOn        String
+  endsOn          String?
+  seconds         Int       @default(10)
+  fit             String    @default("fit")
+  /// The still picture: an image itself, or the first frame of a GIF or video.
+  dataUrl         String
+  /// Storage key and type of a GIF or video.
+  mediaKey        String?
+  mediaType       String?
+  createdByUserId String?   @db.Uuid
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  screen Screen @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@index([screenId, slot])
 }

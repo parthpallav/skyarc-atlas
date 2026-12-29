@@ -10,7 +10,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { isDigitalInventoryType } from "@skyarc/shared";
 import { PageHeader } from "@/components/page-header";
 import { LocationPhotoEditor } from "@/components/location-photo-editor";
-import { LocationMapLogoEditor } from "@/components/location-map-logo-editor";
+import { MapAdPanel } from "@/components/map-ad-panel";
 import { LocationInventoryPanel } from "@/components/location-inventory-panel";
 import { LocationSiteEditForm } from "@/components/location-site-edit-form";
 import { LocationScoreEditor } from "@/components/location-score-editor";
@@ -289,7 +289,10 @@ export default function LocationEditPage() {
 
         {activeTab === "site" && gates.showEditSite && isInternal && !isReadOnly ? (
           <div className="mb-4">
-            <LocationMapLogoEditor locationId={id} digital={((location?.inventoryTypes as string[] | undefined) ?? []).some(isDigitalInventoryType)} widthFt={(location?.primaryFace as { widthFt?: number } | null | undefined)?.widthFt} heightFt={(location?.primaryFace as { heightFt?: number } | null | undefined)?.heightFt} faces={location?.faceCount as number | undefined} slotHint={(location?.primaryFace as { slotCapacity?: number } | null | undefined)?.slotCapacity} />
+            <section className="card-surface p-5">
+              <h2 className="mb-2 text-sm font-bold text-slate-900">Ads on the map</h2>
+              <MapAdPanel locationId={id} />
+            </section>
           </div>
         ) : null}
 

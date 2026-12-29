@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { POLES, poleKind, markerHeight, placeArtwork, recommendedArtwork, boardStyle, fitContain, hoardingTag, withLogos, visiblePlaces } from "./hoarding";
+import { markerScale, POLES, poleKind, markerHeight, placeArtwork, recommendedArtwork, boardStyle, fitContain, hoardingTag, visiblePlaces } from "./hoarding";
 
 describe("hoarding", () => {
   it("fits a logo inside the face without stretching it", () => {
@@ -34,30 +34,6 @@ describe("visiblePlaces", () => {
   it("shows highlighted places, plus one that was picked", () => {
     expect(visiblePlaces(places, null).map((p) => p.id)).toEqual(["a"]);
     expect(visiblePlaces(places, "b").map((p) => p.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("rotating logos", () => {
-  it("plays only the slots that have a logo, each for its own seconds", () => {
-    const [site] = withLogos([{ id: "a" }], { a: { logos: ["x", "", "y"], seconds: [10, 40, 25], fit: "fit" } }, true);
-    expect(site.logos).toEqual(["x", "y"]);
-    expect(site.logoSeconds).toEqual([10, 25]);
-  });
-
-  it("gives every logo 10 seconds when none were saved", () => {
-    const [site] = withLogos([{ id: "a" }], { a: { logos: ["x", "y"], fit: "fit" } }, true);
-    expect(site.logoSeconds).toEqual([10, 10]);
-  });
-
-  it("plays nothing when logos are hidden", () => {
-    const [site] = withLogos([{ id: "a" }], { a: { logos: ["x", "y"], seconds: [5, 5], fit: "fit" } }, false);
-    expect([site.logos, site.logoSeconds]).toEqual([[], []]);
-  });
-
-  it("gives each site its own list, or none when logos are hidden", () => {
-    const sites = [{ id: "a" }, { id: "b" }];
-    expect(withLogos(sites, { a: { logos: ["x", "y"], fit: "fill" } }, true).map((s) => s.logos)).toEqual([["x", "y"], []]);
-    expect(withLogos(sites, { a: { logos: ["x"], fit: "fit" } }, false).map((s) => s.logos)).toEqual([[], []]);
   });
 });
 
@@ -107,5 +83,13 @@ describe("marker size", () => {
 
   it("never shrinks below the usual ceiling on a small map", () => {
     expect(markerHeight(0.01, 30, 150)).toBe(130);
+  });
+});
+
+describe("markers with two screens", () => {
+  it("are drawn larger than one-screen markers at any zoom", () => {
+    for (const kind of ["butterfly", "vshape", "double"] as const) expect(markerScale(kind)).toBeGreaterThan(1.3);
+    expect(markerScale("wide")).toBe(1);
+    expect(markerScale("tall")).toBe(1);
   });
 });
