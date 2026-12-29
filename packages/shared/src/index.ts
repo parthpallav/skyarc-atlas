@@ -613,3 +613,5 @@ export {
   type SceneShape,
   type SiteScene,
 } from "./site-scene.js";
+export * from "./city3d-config.js";
+export * from "./map-ads.js";

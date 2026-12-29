@@ -26,4 +26,6 @@ export interface StorageProvider {
   putObject(input: PutObjectInput): Promise<void>;
   headObject(key: string): Promise<HeadObjectResult | null>;
   createPresignedDownload(key: string): Promise<string>;
+  /** The file's bytes, or null when there is no such file. */
+  getObject(key: string): Promise<Buffer | null>;
 }

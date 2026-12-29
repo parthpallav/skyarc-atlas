@@ -7,8 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { createWebApiClient } from "@/lib/api";
 import { usePermissions } from "@/hooks/use-permissions";
+import { isDigitalInventoryType } from "@skyarc/shared";
 import { PageHeader } from "@/components/page-header";
 import { LocationPhotoEditor } from "@/components/location-photo-editor";
+import { MapAdPanel } from "@/components/map-ad-panel";
 import { LocationInventoryPanel } from "@/components/location-inventory-panel";
 import { LocationSiteEditForm } from "@/components/location-site-edit-form";
 import { LocationScoreEditor } from "@/components/location-score-editor";
@@ -283,6 +285,15 @@ export default function LocationEditPage() {
             <h2 className="mb-4 font-semibold text-slate-900">Site photos</h2>
             <LocationPhotoEditor locationId={id} />
           </section>
+        ) : null}
+
+        {activeTab === "site" && gates.showEditSite && isInternal && !isReadOnly ? (
+          <div className="mb-4">
+            <section className="card-surface p-5">
+              <h2 className="mb-2 text-sm font-bold text-slate-900">Ads on the map</h2>
+              <MapAdPanel locationId={id} />
+            </section>
+          </div>
         ) : null}
 
         {activeTab === "site" && gates.showEditSite ? (

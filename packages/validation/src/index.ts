@@ -14,6 +14,8 @@ import {
   AIAnalysisStatus,
   AIOperation,
   PhotoView,
+  MAP_LOGO_MAX_SECONDS,
+  MAP_LOGO_MAX_SLOTS,
 } from "@skyarc/shared";
 
 export const uuidSchema = z.string().uuid();
@@ -192,6 +194,10 @@ export const siteInterestBodySchema = z.object({
 export const locationPresenceBodySchema = z.object({
   /** Where the explorer is looking — list card vs detail. */
   surface: z.enum(["list", "detail", "map"]).optional(),
+});
+
+export const locationPresenceBatchBodySchema = locationPresenceBodySchema.extend({
+  ids: z.array(z.string().uuid()).min(1).max(200),
 });
 
 export const updateSkyarcLocationCommercialBodySchema = z.object({
@@ -742,3 +748,90 @@ export const orbitEventEnvelopeSchema = z.object({
   correlationId: uuidSchema.optional(),
   payload: z.record(z.unknown()),
 });
+
+// City 3D settings (admin). Strict: anything invalid is rejected, not quietly fixed.
+const city3dColourSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #1a2b3c");
+const city3dLogoSchema = z
+  .string()
+  .max(90_000, "Logo is too large")
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Logo must be a PNG, JPEG or WebP image");
+
+const siteLogoSchema = z
+  .string()
+  .max(180_000, "Logo is too large")
+  .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Logo must be a PNG, JPEG or WebP image");
+
+/** A site's brand logo for its City 3D hoarding. */
+export const locationMapLogoBodySchema = z.object({
+  // Larger than a place logo, so a full creative stays sharp on the board.
+  // One entry per slot. "" is a slot that has no logo yet, so later logos keep their own slot.
+  logos: z
+    .array(z.union([siteLogoSchema, z.literal("")]))
+    .min(1)
+    .max(MAP_LOGO_MAX_SLOTS)
+    .refine((logos) => logos.some((l) => l !== ""), "Add at least one logo"),
+  /** How long each slot's logo stays up, in seconds. One per entry of `logos`. */
+  seconds: z.array(z.number().int().min(1).max(MAP_LOGO_MAX_SECONDS)).max(MAP_LOGO_MAX_SLOTS).optional(),
+  slotCount: z.number().int().min(1).max(MAP_LOGO_MAX_SLOTS).optional(),
+  fit: z.enum(["fit", "fill", "stretch"]).default("fit"),
+}).refine((b) => !b.seconds || b.seconds.length === b.logos.length, {
+  message: "Give the seconds for every slot",
+  path: ["seconds"],
+});
+
+export const city3dPlaceSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "Use lowercase letters, numbers and dashes"),
+  name: z.string().trim().min(1).max(80),
+  nameLocal: z.string().trim().max(80).nullable().optional(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  highlight: z.boolean().default(false),
+  logo: city3dLogoSchema.nullable().optional(),
+});
+
+export const city3dConfigBodySchema = z
+  .object({
+    theme: z
+      .object({
+        ground: city3dColourSchema.nullable().optional(),
+        grass: city3dColourSchema.nullable().optional(),
+        water: city3dColourSchema.nullable().optional(),
+        roadMajor: city3dColourSchema.nullable().optional(),
+        roadMinor: city3dColourSchema.nullable().optional(),
+        footpath: city3dColourSchema.nullable().optional(),
+        buildings: city3dColourSchema.nullable().optional(),
+        accent: city3dColourSchema.optional(),
+        sky: z.enum(["auto", "day", "sunset", "night"]).optional(),
+      })
+      .optional(),
+    places: z.array(city3dPlaceSchema).max(60).optional(),
+    /** Manual marker design per site id. Leaving a site out puts it back on automatic. */
+    siteIcons: z
+      .record(z.string().regex(/^[0-9a-fA-F-]{8,64}$/, "Not a site id"), z.enum(["wide", "tall", "double", "butterfly", "vshape"]))
+      .refine((m) => Object.keys(m).length <= 2000, "Too many site icons")
+      .optional(),
+  })
+  .refine((v) => new Set((v.places ?? []).map((p) => p.id)).size === (v.places ?? []).length, {
+    message: "Two places share the same id",
+    path: ["places"],
+  });
+
+const mapAdDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2027-01-31")
+  .refine((d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "That date does not exist");
+
+const mapAdFields = {
+  slot: z.number().int().min(1).max(MAP_LOGO_MAX_SLOTS),
+  brandName: z.string().trim().max(80),
+  startsOn: mapAdDate,
+  endsOn: mapAdDate.nullable(),
+  seconds: z.number().int().min(1).max(300),
+  fit: z.enum(["fit", "fill", "stretch"]),
+  poster: siteLogoSchema,
+};
+
+/** One entry of the map's artwork schedule. The poster is the still picture of the artwork. */
+export const mapAdBodySchema = z.object({ screenId: z.string().uuid(), ...mapAdFields });
+export const mapAdPatchSchema = z.object(mapAdFields).partial();
+export const mapAdDaySchema = mapAdDate.optional();

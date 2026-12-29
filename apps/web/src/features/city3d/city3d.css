@@ -1,0 +1,173 @@
+/* Scoped copy of the Rajkot 3D styles (MIT, Akshay Maru). */
+.rk3d { position: absolute; inset: 0; overflow: hidden; background: #cfd8de; color: #1c1f24; font-family: var(--font-sans), 'Inter', system-ui, sans-serif; }
+.rk3d, .rk3d * { box-sizing: border-box; }
+.rk3d canvas { display: block; }
+/* Skyarc sites on the city */
+.rk3d .sight-label.site { background: #ede9fe; color: #2e1065; border: 1.5px solid #6d28d9; font-weight: 700; }
+.rk3d .sight-label.site.hi { background: #ffb020; color: #1f1b2e; border-color: #1f1b2e; }
+.rk3d .sight-label.site.active { background: #0d9488; color: #fff; border-color: #fff; }
+.rk3d canvas { display: block; }
+.rk3d .loading-pill { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 101; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,0.92); box-shadow: 0 2px 10px rgba(0,0,0,0.12); font-size: 13px; color: #444; pointer-events: none; }
+.rk3d .loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; color: #444; }
+.rk3d .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 100; }
+.rk3d .panel {
+  position: absolute; pointer-events: auto;
+  background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(10px);
+  border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12); padding: 14px 16px;
+}
+.rk3d .top-left { top: 16px; left: 16px; width: 300px; }
+.rk3d .title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+.rk3d .byline { font-size: 12px; color: #6b6f76; margin: 2px 0 4px; }
+.rk3d .byline a { color: #1f6feb; font-weight: 600; text-decoration: none; }
+.rk3d .byline a:hover { text-decoration: underline; }
+.rk3d .live { font-size: 11px; font-weight: 700; color: #e5383b; letter-spacing: 0.1em; }
+.rk3d .live-dot { width: 9px; height: 9px; border-radius: 50%; background: #e5383b; animation: rk3d-pulse 1.4s infinite; }
+@keyframes rk3d-pulse { 0% { box-shadow: 0 0 0 0 rgba(229, 56, 59, 0.6); } 70% { box-shadow: 0 0 0 9px rgba(229, 56, 59, 0); } 100% { box-shadow: 0 0 0 0 rgba(229, 56, 59, 0); } }
+.rk3d .clock { font-size: 13px; color: #555; margin: 2px 0 12px; font-variant-numeric: tabular-nums; }
+.rk3d .mood { border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; transition: background 0.6s; }
+.rk3d .mood.heavy { background: #fde2e2; }
+.rk3d .mood.moderate { background: #fff1d6; }
+.rk3d .mood.peaceful { background: #dff5e6; }
+.rk3d .mood-label { font-weight: 700; font-size: 16px; }
+.rk3d .heavy .mood-label { color: #b3191c; }
+.rk3d .moderate .mood-label { color: #a86a00; }
+.rk3d .peaceful .mood-label { color: #1d7a3f; }
+.rk3d .mood-sub { font-size: 12px; color: #555; margin-top: 2px; }
+.rk3d .meter { height: 6px; background: rgba(0, 0, 0, 0.08); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.rk3d .meter div { height: 100%; background: linear-gradient(90deg, #2ecc71, #f5a524, #e5383b); transition: width 0.8s; }
+.rk3d .seg { display: flex; background: #eef0f2; border-radius: 9px; padding: 3px; gap: 3px; }
+.rk3d .seg button { flex: 1; border: 0; background: transparent; padding: 7px 0; border-radius: 7px; font: inherit; font-size: 12px; font-weight: 600; color: #555; cursor: pointer; }
+.rk3d .seg button.on { background: #fff; color: #111; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.rk3d .source { font-size: 11px; color: #777; margin-top: 8px; line-height: 1.4; }
+.rk3d .legend { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #555; margin-top: 8px; }
+.rk3d .legend span { width: 14px; height: 5px; border-radius: 3px; display: inline-block; margin-left: 4px; }
+.rk3d .sights { top: 16px; right: 16px; width: 290px; max-height: calc(100% - 32px); display: flex; flex-direction: column; }
+.rk3d .sights-title { font-weight: 800; font-size: 16px; margin-bottom: 6px; }
+.rk3d .sights ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.rk3d .sights li { display: flex; align-items: center; gap: 8px; padding: 7px 6px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.rk3d .sights li:hover { background: #f2f2f2; }
+.rk3d .sights li.on { background: #fff0e0; }
+.rk3d .sights .n { width: 20px; height: 20px; border-radius: 50%; background: #ff9f1c; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; flex: none; }
+.rk3d .sights li.on .n { background: #ff3d71; }
+.rk3d .sights .nm { flex: 1; }
+.rk3d .sights .tg { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; }
+.rk3d .tour { display: flex; gap: 6px; margin-top: 8px; }
+.rk3d .tour button { flex: 1; border: 0; border-radius: 8px; padding: 8px; background: #1c1f24; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.rk3d .sight-card { left: 50%; bottom: 40px; transform: translateX(-50%); width: min(460px, calc(100% - 32px)); }
+.rk3d .sc-tag { font-size: 11px; color: #ff3d71; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.rk3d .sc-name { font-size: 20px; font-weight: 800; margin: 2px 0 6px; }
+.rk3d .sc-blurb { font-size: 13px; color: #444; line-height: 1.5; }
+.rk3d .sc-close { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 20px; color: #888; cursor: pointer; }
+.rk3d .hover { left: 16px; bottom: 36px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; }
+.rk3d .attrib { position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: #333; pointer-events: auto; background: rgba(255, 255, 255, 0.6); padding: 2px 6px; border-radius: 4px; }
+.rk3d .attrib a { color: inherit; }
+.rk3d .sight-label { background: #fff; color: #222; padding: 3px 8px; border-radius: 12px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); cursor: pointer; user-select: none; }
+.rk3d .sight-label b { color: #ff9f1c; margin-right: 3px; }
+.rk3d .sight-label.active { background: #0d9488; color: #fff; }
+.rk3d .sight-label.active b { color: #fff; }
+@media (max-width: 760px) {
+.rk3d .sights { top: auto; bottom: 16px; max-height: 38%; width: calc(100% - 32px); right: 16px; }
+.rk3d .top-left { width: calc(100% - 32px); }
+.rk3d .sight-card { bottom: calc(38% + 28px); }
+}
+.rk3d .ctl-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #888; margin: 10px 0 4px; }
+.rk3d .check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #444; margin-top: 10px; cursor: pointer; }
+.rk3d .top-left { max-height: calc(100% - 32px); overflow-y: auto; }
+.rk3d .search { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 660px)); min-width: 280px; pointer-events: auto; }
+.rk3d .search-box { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.95); border-radius: 24px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); color: #666; }
+.rk3d .search-box input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 14px; background: transparent; color: #111; }
+.rk3d .search-box .clear { border: 0; background: none; font-size: 18px; color: #999; cursor: pointer; line-height: 1; }
+.rk3d .search-results { margin-top: 6px; background: rgba(255, 255, 255, 0.97); border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15); overflow: hidden; max-height: 60vh; overflow-y: auto; }
+.rk3d .sr { padding: 9px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 1px; border-bottom: 1px solid #f0f0f0; }
+.rk3d .sr.hi { background: #eef4ff; }
+.rk3d .sr-name { font-size: 13px; font-weight: 600; }
+.rk3d .sr-sub { font-size: 11px; color: #888; text-transform: capitalize; }
+.rk3d .sr-note { padding: 9px 14px; font-size: 12px; color: #888; }
+@media (max-width: 1100px) {
+.rk3d .search { top: auto; bottom: 16px; width: min(440px, calc(100% - 32px)); }
+}
+@media (max-width: 1100px) {
+.rk3d .search-results { position: absolute; bottom: 100%; left: 0; right: 0; margin: 0 0 6px; }
+}
+.rk3d .sight-label.search { background: #2563eb; color: #fff; }
+.rk3d .sr-sub { text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk3d .sr-kind { text-transform: capitalize; color: #2563eb; }
+.rk3d .spin { width: 14px; height: 14px; border: 2px solid #cfd8e3; border-top-color: #2563eb; border-radius: 50%; animation: rk3d-spin 0.8s linear infinite; }
+@keyframes rk3d-spin { to { transform: rotate(360deg); } }
+.rk3d .data-note { font-size: 11px; color: #777; margin-top: 4px; }
+.rk3d .fold { margin-left: auto; border: 0; background: #eef0f2; width: 26px; height: 26px; border-radius: 7px; font-size: 16px; font-weight: 700; color: #555; cursor: pointer; }
+.rk3d .sights-title { display: flex; align-items: center; cursor: pointer; user-select: none; }
+.rk3d .fold-ic { margin-left: auto; color: #888; font-size: 16px; }
+@media (max-width: 760px) {
+.rk3d .top-left { padding: 10px 12px; }
+.rk3d .title { font-size: 19px; }
+.rk3d .mood { margin-bottom: 0; padding: 8px 10px; }
+.rk3d .sights { max-height: 46%; bottom: 70px; }
+.rk3d .search { bottom: 16px; }
+.rk3d .sight-card { bottom: auto; top: 50%; }
+}
+.rk3d .attrib-btn { display: none; }
+@media (max-width: 760px) {
+.rk3d .overlay { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.rk3d .top-left { top: calc(10px + env(safe-area-inset-top)); left: 10px; width: calc(100% - 20px); max-height: 55%; }
+.rk3d .byline, .rk3d .clock { font-size: 11px; }
+.rk3d .clock { margin-bottom: 8px; }
+.rk3d .mood-label { font-size: 14px; }
+.rk3d .search { left: 10px; right: 52px; transform: none; width: auto; min-width: 0; bottom: calc(10px + env(safe-area-inset-bottom)); }
+.rk3d .search-box { padding: 9px 12px; }
+.rk3d .search-box input { font-size: 16px; }
+.rk3d .sights { left: 10px; right: 10px; width: auto; bottom: calc(64px + env(safe-area-inset-bottom)); max-height: 42%; padding: 10px 12px; }
+.rk3d .sights-title { font-size: 15px; margin-bottom: 4px; }
+.rk3d .sights li { padding: 9px 6px; }
+.rk3d .tour button { padding: 10px; }
+.rk3d .sight-card { top: auto; bottom: calc(158px + env(safe-area-inset-bottom)); width: calc(100% - 20px); z-index: 2; max-height: 40%; overflow-y: auto; }
+.rk3d .hover { display: none; }
+.rk3d .attrib-btn { display: grid; place-items: center; position: absolute; right: 10px; bottom: calc(13px + env(safe-area-inset-bottom)); width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.85); color: #333; font: 700 14px Georgia, serif; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); pointer-events: auto; }
+.rk3d .attrib { left: 10px; right: 10px; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 3; font-size: 10px; line-height: 1.4; padding: 5px 8px; background: rgba(255, 255, 255, 0.92); border-radius: 8px; }
+.rk3d .attrib[hidden] { display: none; }
+.rk3d .loading-pill { top: auto; bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+.rk3d .lost { position: absolute; inset: 0; z-index: 200; display: grid; place-content: center; gap: 12px; text-align: center; background: rgba(20, 24, 32, 0.85); color: #fff; font-size: 15px; padding: 24px; }
+.rk3d .lost button { border: 0; border-radius: 10px; padding: 12px 18px; background: #ff8a3d; color: #fff; font: inherit; font-weight: 700; }
+
+/* Named main places (admin) */
+.rk3d .place-tag { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; user-select: none; pointer-events: auto; }
+.rk3d .place-name { background: rgba(255,255,255,0.94); color: #1c1f24; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; box-shadow: 0 1px 5px rgba(0,0,0,0.25); display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.rk3d .place-name small { font-size: 10px; font-weight: 600; color: #555; }
+.rk3d .place-tag.hi .place-name { background: var(--accent); color: #fff; font-size: 13px; padding: 3px 10px; border-radius: 12px; }
+.rk3d .place-tag.hi .place-name small { color: rgba(255,255,255,0.85); }
+.rk3d .place-badge { width: 58px; height: 58px; border-radius: 50%; background: #fff; border: 4px solid var(--accent); box-shadow: 0 3px 12px rgba(0,0,0,0.35), 0 0 0 4px rgba(255,255,255,0.35); display: grid; place-items: center; overflow: hidden; }
+.rk3d .place-badge img { width: 100%; height: 100%; object-fit: contain; padding: 6px; pointer-events: none; }
+.rk3d .place-badge b { font-size: 24px; color: var(--accent); }
+.rk3d .place-tag.active .place-badge { transform: scale(1.12); }
+
+/* Map controls (Atlas): compass, zoom, rotate, 2D/3D, walk */
+.rk3d .view-buttons { position: absolute; right: 14px; bottom: 44px; z-index: 30; display: flex; flex-direction: column; gap: 8px; align-items: stretch; width: 46px; }
+.rk3d .view-buttons button { height: 42px; min-width: 42px; border: 0; background: rgba(255,255,255,0.96); color: #1c1f24; cursor: pointer; display: grid; place-items: center; padding: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.28); border-radius: 12px; }
+.rk3d .view-buttons button:hover { background: #fff; }
+.rk3d .view-buttons button:focus-visible { outline: 3px solid #ffb020; outline-offset: 2px; }
+.rk3d .view-buttons .compass { border-radius: 50%; height: 46px; width: 46px; }
+.rk3d .view-buttons .compass svg { transition: transform 0.1s linear; }
+.rk3d .view-buttons .stack { display: flex; flex-direction: column; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.28); overflow: hidden; }
+.rk3d .view-buttons .stack button { border-radius: 0; box-shadow: none; }
+.rk3d .view-buttons .stack button + button { border-top: 1px solid #e2e8f0; }
+.rk3d .view-buttons .txt { height: 50px; gap: 1px; font-size: 11px; font-weight: 700; align-content: center; }
+.rk3d .view-buttons .txt span { line-height: 1; }
+.rk3d .view-buttons .txt[aria-pressed="true"] { background: #6d28d9; color: #fff; }
+.rk3d .view-buttons .walk-btn { background: #6d28d9; color: #fff; }
+.rk3d .view-buttons .walk-btn:hover { background: #5b21b6; }
+.rk3d .view-buttons.walk { width: auto; align-items: flex-end; }
+.rk3d .view-buttons.walk .exit { display: inline-flex; grid-auto-flow: column; gap: 6px; padding: 0 14px; font-size: 13px; font-weight: 700; width: auto; background: #1c1f24; color: #fff; }
+.rk3d .view-buttons.walk .pad { display: grid; grid-template-columns: repeat(3, 46px); gap: 6px; }
+.rk3d .view-buttons.walk .pad button { touch-action: none; }
+.rk3d .walk-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30; background: rgba(28,31,36,0.85); color: #fff; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; pointer-events: none; text-align: center; max-width: 90%; }
+.rk3d .walk-road { position: absolute; left: 14px; bottom: 44px; z-index: 30; pointer-events: none; }
+.rk3d .walk-road span:not(:empty) { display: inline-block; background: rgba(28,31,36,0.88); color: #fff; font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 12px; }
+.rk3d canvas { cursor: grab; }
+
+/* Slim Atlas layout: only the search box on top of the city */
+.rk3d.slim .search { top: 14px; bottom: auto; left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 120px)); }
+.rk3d.slim .search-results { position: static; margin: 6px 0 0; }
+@media (max-width: 700px) {
+  .rk3d.slim .search { left: 10px; right: 10px; transform: none; width: auto; top: 10px; bottom: auto; }
+}

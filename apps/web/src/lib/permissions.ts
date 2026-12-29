@@ -41,6 +41,10 @@ export function canAccessRoute(user: StoredUser | null, pathname: string): boole
     return canAccessAdmin(authUser);
   }
 
+  if (pathname.startsWith("/admin/city-3d")) {
+    return canAccessAdmin(authUser);
+  }
+
   if (pathname.startsWith("/admin/scoring")) {
     return canAccessAdmin(authUser);
   }

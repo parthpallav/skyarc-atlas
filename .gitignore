@@ -21,3 +21,4 @@ services/orbit-cloud/src/generated/
 services/orbit-cloud/src/generated/
 services/pulse/src/generated/
 services/bridge/src/generated/
+.gstack/

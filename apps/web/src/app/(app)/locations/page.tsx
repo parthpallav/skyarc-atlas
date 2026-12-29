@@ -445,10 +445,11 @@ export default function LocationsPage() {
   useEffect(() => {
     if (pageIds.length === 0 && selected.size === 0) return;
     const client = createWebApiClient();
-    if (typeof client.touchLocationPresence !== "function") return;
+    if (typeof client.touchLocationsPresence !== "function") return;
     const ids = Array.from(new Set([...pageIds.slice(0, 12), ...selected]));
     const beat = () => {
-      void Promise.allSettled(ids.map((id) => client.touchLocationPresence(id, "list")));
+      // A missed heartbeat only affects the "exploring now" count, so it is not worth an error.
+      void client.touchLocationsPresence(ids.slice(0, 200), "list").catch(() => undefined);
     };
     beat();
     const timer = window.setInterval(beat, 20_000);

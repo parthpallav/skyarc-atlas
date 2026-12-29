@@ -577,6 +577,17 @@ export default function MediaPlanDetailPage() {
     },
   });
 
+  const removeMutation = useMutation({
+    mutationFn: async (itemId: string) => {
+      const client = createWebApiClient();
+      return client.removeMediaPlanItem(campaignId, planId, itemId);
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData(["media-plan", campaignId, planId], result.data as MediaPlanDetail);
+      void queryClient.invalidateQueries({ queryKey: ["media-plans"] });
+    },
+  });
+
   const addMutation = useMutation({
     mutationFn: async (inventoryId: string) => {
       const client = createWebApiClient();
@@ -699,7 +710,7 @@ export default function MediaPlanDetailPage() {
   const planTotal = plan.totalBudget ?? totalAllocated;
   const leftover = Math.max(0, planTotal - totalAllocated);
   const overBy = Math.max(0, plan.overBudget ?? totalAllocated - planTotal);
-  const pendingMix = swapMutation.isPending || addMutation.isPending;
+  const pendingMix = swapMutation.isPending || addMutation.isPending || removeMutation.isPending;
   const goalLabel = plan.goal?.objective ?? null;
   const isDraftRequest = plan.status === "DRAFT" || plan.isSiteRequest;
   const pricingReady = plan.pricingVisible !== false && plan.status === "APPROVED";
@@ -1134,6 +1145,27 @@ export default function MediaPlanDetailPage() {
                   </div>
                 ) : null}
 
+                {planItems.length > 1 ? (
+                  <button
+                    type="button"
+                    disabled={pendingMix}
+                    onClick={() => {
+                      if (window.confirm(`Remove ${selectedItem.location?.name ?? "this site"} from the plan?`)) {
+                        removeMutation.mutate(selectedItem.id);
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl border border-red-200 bg-white px-3 py-2.5 text-left text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                    Remove this site
+                  </button>
+                ) : null}
+                {removeMutation.isError ? (
+                  <p className="text-xs text-red-700" role="alert">
+                    {removeMutation.error instanceof Error ? removeMutation.error.message : "Could not remove this site."}
+                  </p>
+                ) : null}
+
                 <button
                   type="button"
                   onClick={() => setAddOpen((v) => !v)}
@@ -1239,12 +1271,13 @@ export default function MediaPlanDetailPage() {
             {isAdmin && !planningLocked ? (
               <button
                 type="button"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-red-300 hover:bg-white/10"
                 disabled={deleteMutation.isPending}
                 onClick={() => setDeleteOpen(true)}
                 title="Delete plan"
               >
                 <Trash2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Delete plan</span>
               </button>
             ) : null}
           </div>
