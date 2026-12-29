@@ -478,8 +478,11 @@ export default function RequestDetailPage() {
         confirmLabel="Delete request"
         danger
         busy={deleteMutation.isPending}
+        error={deleteMutation.error?.message}
         onClose={() => {
-          if (!deleteMutation.isPending) setDeleteOpen(false);
+          if (deleteMutation.isPending) return;
+          deleteMutation.reset();
+          setDeleteOpen(false);
         }}
         onConfirm={() => deleteMutation.mutate()}
       />
