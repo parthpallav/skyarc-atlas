@@ -834,4 +834,9 @@ const mapAdFields = {
 /** One entry of the map's artwork schedule. The poster is the still picture of the artwork. */
 export const mapAdBodySchema = z.object({ screenId: z.string().uuid(), ...mapAdFields });
 export const mapAdPatchSchema = z.object(mapAdFields).partial();
+export const mapAdPartSchema = z.object({
+  index: z.coerce.number().int().min(0).max(31),
+  count: z.coerce.number().int().min(1).max(32),
+});
+
 export const mapAdDaySchema = mapAdDate.optional();

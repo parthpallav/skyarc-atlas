@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
-import { mapAdBodySchema, mapAdPatchSchema, mapAdDaySchema, uuidSchema } from "@skyarc/validation";
+import { mapAdBodySchema, mapAdPatchSchema, mapAdDaySchema, mapAdPartSchema, uuidSchema } from "@skyarc/validation";
 import {
   MAP_AD_MEDIA_LIMITS,
   canWriteLocation,
@@ -15,6 +15,7 @@ import { prisma } from "../../lib/prisma.js";
 import { forbidden, notFound, validationError } from "../../lib/errors.js";
 import { success } from "../../lib/response.js";
 import type { StorageProvider } from "../../lib/storage/types.js";
+import { createPartStore } from "./media-parts.js";
 
 type Row = {
   id: string; screenId: string; slot: number; brandName: string; startsOn: string; endsOn: string | null;
@@ -139,17 +140,31 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
     return success({ restored: true });
   });
 
-  fastify.put("/map-ads/:id/media", { ...auth, bodyLimit: maxFile }, async (request) => {
-    const ad = await ownAd(request.user, request.params);
-    const type = String(request.headers["content-type"] ?? "").split(";")[0];
-    const file = request.body;
-    if (!Buffer.isBuffer(file)) throw validationError("Use a GIF, MP4 or WebM file.");
+  const contentType = (headers: Record<string, unknown>) => String(headers["content-type"] ?? "").split(";")[0];
+
+  async function saveFile(adId: string, type: string, file: Buffer) {
     const problem = mediaProblem(type, file.length, file.subarray(0, 16));
     if (problem) throw validationError(problem);
-    const key = `map-ads/${ad.id}/${randomUUID()}`;
+    const key = `map-ads/${adId}/${randomUUID()}`;
     await storage.putObject({ key, body: file, contentType: type });
-    await prisma.mapAd.update({ where: { id: ad.id }, data: { mediaKey: key, mediaType: type } });
+    await prisma.mapAd.update({ where: { id: adId }, data: { mediaKey: key, mediaType: type } });
     return success({ saved: true });
+  }
+
+  fastify.put("/map-ads/:id/media", { ...auth, bodyLimit: maxFile }, async (request) => {
+    const ad = await ownAd(request.user, request.params);
+    if (!Buffer.isBuffer(request.body)) throw validationError("Use a GIF, MP4 or WebM file.");
+    return saveFile(ad.id, contentType(request.headers), request.body);
+  });
+
+  // The web host refuses requests over a few MB, so larger files come in pieces.
+  const addPart = createPartStore(maxFile);
+  fastify.put("/map-ads/:id/media/part", { ...auth, bodyLimit: maxFile }, async (request) => {
+    const ad = await ownAd(request.user, request.params);
+    const { index, count } = mapAdPartSchema.parse(request.query);
+    if (!Buffer.isBuffer(request.body)) throw validationError("Use a GIF, MP4 or WebM file.");
+    const file = addPart(`${ad.id}:${request.user.id}`, index, count, request.body);
+    return file ? saveFile(ad.id, contentType(request.headers), file) : success({ saved: false });
   });
 
   fastify.get("/map-ads/:id/media", auth, async (request, reply) => {
