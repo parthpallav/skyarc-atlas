@@ -115,3 +115,43 @@ describe("map ads: inside the app", () => {
     expect(res.statusCode).toBe(200);
   });
 });
+
+describe("map ads: large files arrive in pieces", () => {
+  const video = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(7 * 1024 * 1024, 7)]);
+  const size = 3 * 1024 * 1024;
+  const piece = (i: number) => video.subarray(i * size, (i + 1) * size);
+  const send = (app: ReturnType<typeof Fastify>, index: number, count: number, payload: Buffer) =>
+    app.inject({ method: "PUT", url: `/map-ads/${id}/media/part?index=${index}&count=${count}`, payload, headers: { "content-type": "video/mp4" } });
+  async function server() {
+    const store = createMockStorage();
+    const put = vi.spyOn(store, "putObject");
+    const app = Fastify();
+    app.decorate("authenticate", async (request: { user?: unknown }) => {
+      request.user = { id: "u1", role: "ADMIN", organizationId: null };
+    });
+    await app.register(mapAdRoutes, { storage: store });
+    return { app, put };
+  }
+
+  it("joins the pieces into the original file, saved once", async () => {
+    const { app, put } = await server();
+    for (let i = 0; i < 3; i += 1) expect((await send(app, i, 3, piece(i))).statusCode).toBe(200);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.calls[0][0].body.equals(video)).toBe(true);
+    expect(db.mapAd.update.mock.calls[0][0].data.mediaType).toBe("video/mp4");
+  });
+  it("refuses a piece out of order, and saves nothing", async () => {
+    const { app, put } = await server();
+    await send(app, 0, 3, piece(0));
+    expect((await send(app, 2, 3, piece(2))).statusCode).toBe(400);
+    expect(put).not.toHaveBeenCalled();
+  });
+  it("refuses a file that grows past the video limit", async () => {
+    const { app, put } = await server();
+    const big = Buffer.alloc(size, 1);
+    const statuses: number[] = [];
+    for (let i = 0; i < 8; i += 1) statuses.push((await send(app, i, 8, big)).statusCode);
+    expect(statuses).toContain(400);
+    expect(put).not.toHaveBeenCalled();
+  });
+});

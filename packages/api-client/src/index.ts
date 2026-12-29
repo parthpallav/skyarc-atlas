@@ -983,8 +983,15 @@ export class ApiClient {
   }
 
   /** Attaches a GIF or video to an entry. */
-  putMapAdMedia(id: string, file: Blob) {
-    return this.request<{ saved: boolean }>(`/map-ads/${id}/media`, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+  /** Large files go in pieces: the web host refuses any request over about 4.5 MB. */
+  async putMapAdMedia(id: string, file: Blob) {
+    const size = 3 * 1024 * 1024;
+    const send = (path: string, body: Blob) =>
+      this.request<{ saved: boolean }>(`/map-ads/${id}/media${path}`, { method: "PUT", body, headers: { "Content-Type": file.type } });
+    if (file.size <= size) return send("", file);
+    const count = Math.ceil(file.size / size);
+    for (let index = 0; index < count - 1; index += 1) await send(`/part?index=${index}&count=${count}`, file.slice(index * size, (index + 1) * size));
+    return send(`/part?index=${count - 1}&count=${count}`, file.slice((count - 1) * size));
   }
 
   getMapAdMedia(id: string) {
