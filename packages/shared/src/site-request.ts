@@ -78,6 +78,15 @@ export function isCampaignPlanningLocked(
   return status === "ACTIVE" || status === "COMPLETED" || status === "CANCELLED";
 }
 
+/** Like the planning lock, except that a superadmin may clear out plans of a completed campaign. */
+export function isPlanDeleteLocked(
+  user: { role: string },
+  status: CampaignLifecycleStatus | string | null | undefined
+): boolean {
+  if (status === "COMPLETED" && user.role === "SUPERADMIN") return false;
+  return isCampaignPlanningLocked(status);
+}
+
 /** User-facing reason when a locked campaign mutation is attempted. */
 export function campaignPlanningLockMessage(
   status: CampaignLifecycleStatus | string | null | undefined

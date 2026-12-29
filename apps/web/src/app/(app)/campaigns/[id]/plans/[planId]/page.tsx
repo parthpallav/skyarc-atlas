@@ -29,6 +29,7 @@ import {
   formatInventoryType,
   formatLighting,
   isCampaignPlanningLocked,
+  isPlanDeleteLocked,
   siteLabelForAudience,
 } from "@skyarc/shared";
 import { trackEntityView, trackBusinessEvent } from "@/lib/clarity-telemetry";
@@ -40,6 +41,7 @@ import {
 import { MediaPlanDetailSkeleton } from "@/components/ui/skeleton";
 import { SiteDemandSignals } from "@/components/site-demand-signals";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { completedPlanWarning } from "@/lib/plan-delete-warning";
 import { PlanHighlightsStrip } from "@/components/plan-highlights-strip";
 import { planHighlights, swapDelta } from "@/lib/plan-highlights";
 import { cn } from "@/lib/utils";
@@ -726,6 +728,8 @@ export default function MediaPlanDetailPage() {
   const planningLocked =
     showJourneyGaps() &&
     (Boolean(plan.planningLocked) || isCampaignPlanningLocked(plan.lifecycleStatus));
+  // A superadmin may still delete the plan of a completed campaign.
+  const canDeletePlan = !planningLocked || (authUser != null && !isPlanDeleteLocked(authUser, plan.lifecycleStatus));
   const canApprove =
     !planningLocked &&
     (Boolean(plan.canApprove) ||
@@ -1268,7 +1272,7 @@ export default function MediaPlanDetailPage() {
                 </button>
               </div>
             ) : null}
-            {isAdmin && !planningLocked ? (
+            {isAdmin && canDeletePlan ? (
               <button
                 type="button"
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-red-300 hover:bg-white/10"
@@ -1386,7 +1390,7 @@ export default function MediaPlanDetailPage() {
       <ConfirmModal
         open={deleteOpen}
         title="Delete media plan"
-        description={`Delete "${planName}"? This cannot be undone.`}
+        description={`Delete "${planName}"? This cannot be undone.${completedPlanWarning(plan.lifecycleStatus)}`}
         confirmLabel="Delete plan"
         danger
         busy={deleteMutation.isPending}

@@ -79,6 +79,7 @@ import {
   inventoryTypeBucket,
   isClientUser,
   isCampaignPlanningLocked,
+  isPlanDeleteLocked,
   campaignPlanningLockMessage,
   isSiteRequestBrief,
   isVendorUser,
@@ -1440,7 +1441,9 @@ export async function mediaPlanRoutes(fastify: FastifyInstance, env: Env) {
       const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
       if (!campaign) throw notFound("Campaign not found");
       if (!canMutateCampaign(request.user, campaign)) throw forbidden();
-      assertCampaignPlanningEditable(campaign);
+      if (journeyGapsEnabled() && isPlanDeleteLocked(request.user, campaign.lifecycleStatus)) {
+        throw validationError(campaignPlanningLockMessage(campaign.lifecycleStatus));
+      }
 
       const plan = await prisma.mediaPlan.findFirst({
         where: { id: planId, campaignId },
