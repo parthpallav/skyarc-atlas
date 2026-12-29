@@ -382,8 +382,11 @@ export default function MediaPlansPage() {
         confirmLabel="Delete plan"
         danger
         busy={deleteMutation.isPending}
+        error={deleteMutation.error?.message}
         onClose={() => {
-          if (!deleteMutation.isPending) setDeleteTarget(null);
+          if (deleteMutation.isPending) return;
+          deleteMutation.reset();
+          setDeleteTarget(null);
         }}
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget);

@@ -12,6 +12,8 @@ interface ConfirmModalProps {
   danger?: boolean;
   busy?: boolean;
   confirmDisabled?: boolean;
+  /** Why the action was refused. The dialog stays open so this can be read. */
+  error?: string | null;
   onConfirm: () => void;
   onClose: () => void;
   children?: React.ReactNode;
@@ -26,6 +28,7 @@ export function ConfirmModal({
   danger,
   busy,
   confirmDisabled,
+  error,
   onConfirm,
   onClose,
   children,
@@ -74,6 +77,11 @@ export function ConfirmModal({
         </div>
         {description ? <p className="mb-3 text-sm text-muted">{description}</p> : null}
         {children}
+        {error ? (
+          <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">
+            {error}
+          </p>
+        ) : null}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button
             type="button"
