@@ -1,8 +1,9 @@
 import fp from "fastify-plugin";
 import fjwt from "@fastify/jwt";
+import { isSiteOperator, siteOperatorMayCall, withoutCommercialData } from "@skyarc/shared";
 import type { Env } from "@skyarc/config";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { unauthorized } from "../lib/errors.js";
+import { forbidden, unauthorized } from "../lib/errors.js";
 import type { AuthUser } from "../lib/rbac.js";
 
 declare module "fastify" {
@@ -26,6 +27,10 @@ export default fp(async (fastify, opts: { env: Env }) => {
     secret: opts.env.JWT_ACCESS_SECRET,
   });
 
+  fastify.addHook("preSerialization", async (request, _reply, payload) =>
+    request.user && isSiteOperator(request.user) ? withoutCommercialData(payload) : payload
+  );
+
   fastify.decorate(
     "authenticate",
     async (request: FastifyRequest, _reply: FastifyReply) => {
@@ -33,6 +38,9 @@ export default fp(async (fastify, opts: { env: Env }) => {
         await request.jwtVerify();
       } catch {
         throw unauthorized();
+      }
+      if (isSiteOperator(request.user) && !siteOperatorMayCall(request.method, request.routeOptions.url ?? "", request.body)) {
+        throw forbidden();
       }
     }
   );

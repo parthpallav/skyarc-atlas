@@ -194,7 +194,7 @@ function locationBucket(loc: Location): InventoryTypeBucket {
 }
 
 export default function LocationsPage() {
-  const { isVendor, isReadOnly, isClient, isInternal, isAdmin, user } = usePermissions();
+  const { isVendor, isReadOnly, isClient, isInternal, isAdmin, isSiteOperator, user } = usePermissions();
   const isFieldOperator = user?.role === UserRole.FIELD_OPERATOR;
   const audience = isClient ? "client" : isVendor ? "vendor" : "internal";
   const adtechBooking = showAdtechBooking();
@@ -611,7 +611,7 @@ export default function LocationsPage() {
         }
         action={
           <div className="flex items-center gap-1.5">
-            {!isReadOnly && !isClient && (
+            {!isReadOnly && !isClient && !isSiteOperator && (
               <>
                 <Link href="/locations/new" className="btn-secondary gap-1.5 text-xs py-2 px-2.5">
                   <Plus className="w-4 h-4 text-primary" />

@@ -473,6 +473,7 @@ export {
   normalizeUserRole,
   normalizedRole,
   isInternalUser,
+  canManageMapContent,
   isVendorUser,
   isVendorRole,
   isClientUser,
@@ -616,3 +617,4 @@ export {
 } from "./site-scene.js";
 export * from "./city3d-config.js";
 export * from "./map-ads.js";
+export * from "./site-operator.js";

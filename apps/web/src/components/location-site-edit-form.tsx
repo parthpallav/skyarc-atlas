@@ -1,5 +1,6 @@
 "use client";
 
+import { usePermissions } from "@/hooks/use-permissions";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -74,6 +75,7 @@ export function LocationSiteEditForm({
   onSuccess: () => void | Promise<void>;
   onError: (message: string) => void;
 }) {
+  const { isSiteOperator } = usePermissions();
   const queryClient = useQueryClient();
   const markets = useMemo(() => listMarketCities(), []);
   const defaultCity = getMarketCity(initial.city);
@@ -373,6 +375,7 @@ export function LocationSiteEditForm({
         </div>
       </section>
 
+      {isSiteOperator ? null : <>
       <hr className="border-violet-100" />
 
       <section className="space-y-4">
@@ -487,6 +490,7 @@ export function LocationSiteEditForm({
           </>
         )}
       </section>
+      </>}
 
       {message ? (
         <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">

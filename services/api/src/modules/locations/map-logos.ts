@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { locationMapLogoBodySchema, uuidSchema } from "@skyarc/validation";
-import { canWriteLocation, isDigitalInventoryType, isInternalUser, type AuthUser } from "@skyarc/shared";
+import { canWriteLocation, isDigitalInventoryType, canManageMapContent, type AuthUser } from "@skyarc/shared";
 import { prisma } from "../../lib/prisma.js";
 import { forbidden, notFound, validationError } from "../../lib/errors.js";
 import { success } from "../../lib/response.js";
@@ -8,7 +8,7 @@ import { success } from "../../lib/response.js";
 // A logo says which brand is at a site, so only the internal team may see or change it.
 export async function mapLogoRoutes(fastify: FastifyInstance) {
   async function editableSiteId(user: AuthUser, params: unknown): Promise<string> {
-    if (!isInternalUser(user)) throw forbidden();
+    if (!canManageMapContent(user)) throw forbidden();
     const id = uuidSchema.parse((params as { id: string }).id);
     const site = await prisma.location.findUnique({ where: { id } });
     if (!site) throw notFound("Location not found");
@@ -25,7 +25,7 @@ export async function mapLogoRoutes(fastify: FastifyInstance) {
   }
 
   fastify.get("/locations/map-logos", { preHandler: [fastify.authenticate] }, async (request) => {
-    if (!isInternalUser(request.user)) return success({});
+    if (!canManageMapContent(request.user)) return success({});
     const rows = await prisma.locationMapLogo.findMany({
       select: { locationId: true, dataUrl: true, moreDataUrls: true, fit: true, slotSeconds: true, slotCount: true },
     });

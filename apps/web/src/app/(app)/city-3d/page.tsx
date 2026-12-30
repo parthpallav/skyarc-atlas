@@ -73,7 +73,7 @@ export default function City3dPage() {
     else void mapBoxRef.current?.requestFullscreen?.();
   };
   const { data: config } = useCity3dConfig();
-  const { isAdmin, isSuperAdmin, isInternal, isReadOnly } = usePermissions();
+  const { isAdmin, isSuperAdmin, isReadOnly, isSiteOperator, canManageMap } = usePermissions();
   const [planKey, setPlanKey] = useState("");
 
   const sitesQuery = useQuery({
@@ -83,7 +83,7 @@ export default function City3dPage() {
   });
   const [showLogos, setShowLogos] = useState(true);
   const [day, setDay] = useState("");
-  const liveQuery = useLiveMapAds(isInternal, day);
+  const liveQuery = useLiveMapAds(canManageMap, day);
   const plansQuery = useQuery({
     queryKey: ["media-plans", ""],
     queryFn: async () => (await createWebApiClient().listMediaPlans(1, 100)).data as PlanRow[],
@@ -102,8 +102,8 @@ export default function City3dPage() {
     [sitesQuery.data],
   );
   const mapSites = useMemo(
-    () => withFeatured(withIcons(withAds(sites, liveQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}), config?.places ?? []),
-    [sites, liveQuery.data, config?.siteIcons, config?.places, isInternal, showLogos],
+    () => withFeatured(withIcons(withAds(sites, liveQuery.data ?? {}, canManageMap && showLogos), config?.siteIcons ?? {}), config?.places ?? []),
+    [sites, liveQuery.data, config?.siteIcons, config?.places, canManageMap, showLogos],
   );
   const highlightIds = useMemo(
     () => (planQuery.data?.items ?? []).map((i) => i.location?.id).filter((id): id is string => Boolean(id)),
@@ -123,7 +123,7 @@ export default function City3dPage() {
         description="Our sites on the whole city. Pick a plan to see its sites lit up in amber."
         action={
           <div className="flex gap-2">
-            {isInternal ? (
+            {canManageMap ? (
               <>
               <label className="flex items-center gap-1.5 text-xs font-semibold">
                   Preview date
@@ -140,7 +140,7 @@ export default function City3dPage() {
               </button>
               </>
             ) : null}
-            {isAdmin || isSuperAdmin ? (
+            {isAdmin || isSuperAdmin || isSiteOperator ? (
               <Link href="/admin/city-3d" className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">
                 <Palette className="h-3.5 w-3.5" aria-hidden /> Customise
               </Link>
@@ -186,7 +186,7 @@ export default function City3dPage() {
           />
         </div>
         <aside className={cn("min-h-0 flex-col rounded-2xl border border-border bg-card p-3 lg:h-[calc(100dvh-15rem)]", panelOpen ? "flex" : "hidden")}>
-          {active && isInternal && !isReadOnly ? (
+          {active && canManageMap && !isReadOnly ? (
             <div className="mb-3 max-h-[45%] shrink-0 overflow-y-auto border-b border-border pb-3">
               <h2 className="mb-1 text-sm font-bold text-slate-900">{active.name}</h2>
               <MapAdPanel key={active.id} locationId={active.id} day={day} />

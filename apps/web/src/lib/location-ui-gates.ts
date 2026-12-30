@@ -26,6 +26,7 @@ export const EDIT_TAB_ORDER: readonly EditTabId[] = [
 ] as const;
 
 export interface LocationUiGateInput {
+  isSiteOperator?: boolean;
   isClient: boolean;
   isVendor: boolean;
   isInternal: boolean;
@@ -77,11 +78,40 @@ const EDIT_LABELS: Record<EditTabId, string> = {
   danger: "Danger",
 };
 
+/** Photos and site details only: no rates, faces, scoring or hiding. */
+function siteOperatorGates({ canEdit, isReadOnly }: LocationUiGateInput): LocationUiGates {
+  const canOpenEdit = canEdit && !isReadOnly;
+  return {
+    canOpenEdit,
+    showAvailabilityTab: false,
+    showRatesTab: false,
+    showFacesTab: false,
+    showOrbitTab: false,
+    showAdminTab: false,
+    showVendorCommercial: false,
+    showSkyarcPricing: false,
+    canEditSkyarcPricing: false,
+    canEditScoreInputs: false,
+    showSkyarcIndexOnOverview: false,
+    showEditPhotos: canOpenEdit,
+    showEditSite: canOpenEdit,
+    showEditFaces: false,
+    showEditIndex: false,
+    showEditPricing: false,
+    showEditOrbit: false,
+    showEditDanger: false,
+    detailTabs: [{ id: "overview", label: "Overview" }],
+    editTabs: canOpenEdit ? (["photos", "site"] as const).map((id) => ({ id, label: EDIT_LABELS[id] })) : [],
+  };
+}
+
 /**
  * Single source of truth for location detail/edit visibility.
  * Orbit UI is internal/admin only (never vendors) while MQTT APIs stay ready.
  */
 export function resolveLocationUiGates(input: LocationUiGateInput): LocationUiGates {
+  if (input.isSiteOperator) return siteOperatorGates(input);
+
   const {
     isClient,
     isVendor,
