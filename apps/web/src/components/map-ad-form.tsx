@@ -52,6 +52,8 @@ export function MapAdForm({ ad, onDone, onChanged, onUndo }: MapAdFormProps) {
 
   return (
     <form className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ad.poster} alt={`Current artwork: ${ad.brandName || "ad"}`} className="h-28 w-full rounded-md border border-border bg-white object-contain" />
       <label className="flex cursor-pointer items-center justify-center rounded-md border border-dashed border-primary/60 bg-card px-2 py-1.5 text-xs font-semibold text-primary focus-within:ring-2 focus-within:ring-primary">
         {replace.isPending ? "Uploading…" : "Replace picture or video"}
         <input type="file" accept={AD_FILE_TYPES} disabled={busy} className="sr-only"

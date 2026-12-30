@@ -7,6 +7,7 @@ import { Plus, Undo2 } from "lucide-react";
 import { MAP_LOGO_DEFAULT_SECONDS, MAP_LOGO_MAX_SLOTS, indiaDate, isLiveOn } from "@skyarc/shared";
 import type { MapAdEntry } from "@skyarc/api-client";
 import { MapAdForm } from "@/components/map-ad-form";
+import { SlotDialog } from "@/components/slot-dialog";
 import { createWebApiClient } from "@/lib/api";
 import { AD_FILE_TYPES, readAdFile } from "@/lib/map-ad-file";
 import { cn } from "@/lib/utils";
@@ -106,7 +107,11 @@ export function MapAdPanel({ locationId, day }: { locationId: string; day?: stri
           <Undo2 className="h-3.5 w-3.5" aria-hidden /> Undo {undo.label}
         </button>
       ) : null}
-      {editing ? <MapAdForm key={editing.id} ad={editing} onDone={() => setEditingId(null)} onUndo={setUndo} onChanged={refresh} /> : null}
+      {editing ? (
+        <SlotDialog title={`${screens.find((s) => s.screenId === editing.screenId)?.label ?? "Screen"}, slot ${editing.slot}`} onClose={() => setEditingId(null)}>
+          <MapAdForm key={editing.id} ad={editing} onDone={() => setEditingId(null)} onUndo={setUndo} onChanged={refresh} />
+        </SlotDialog>
+      ) : null}
     </div>
   );
 }
