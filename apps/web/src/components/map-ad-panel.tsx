@@ -7,11 +7,11 @@ import { Plus, Undo2 } from "lucide-react";
 import { MAP_LOGO_DEFAULT_SECONDS, MAP_LOGO_MAX_SLOTS, indiaDate, isLiveOn } from "@skyarc/shared";
 import type { MapAdEntry } from "@skyarc/api-client";
 import { MapAdForm } from "@/components/map-ad-form";
+import { SlotDialog } from "@/components/slot-dialog";
 import { createWebApiClient } from "@/lib/api";
-import { readAdFile } from "@/lib/map-ad-file";
+import { AD_FILE_TYPES, readAdFile } from "@/lib/map-ad-file";
 import { cn } from "@/lib/utils";
 
-const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm";
 type Target = { screenId: string; slot: number };
 type Undo = { label: string; run: () => Promise<unknown> };
 
@@ -107,7 +107,11 @@ export function MapAdPanel({ locationId, day }: { locationId: string; day?: stri
           <Undo2 className="h-3.5 w-3.5" aria-hidden /> Undo {undo.label}
         </button>
       ) : null}
-      {editing ? <MapAdForm key={editing.id} ad={editing} onDone={() => setEditingId(null)} onUndo={setUndo} onChanged={refresh} /> : null}
+      {editing ? (
+        <SlotDialog title={`${screens.find((s) => s.screenId === editing.screenId)?.label ?? "Screen"}, slot ${editing.slot}`} onClose={() => setEditingId(null)}>
+          <MapAdForm key={editing.id} ad={editing} onDone={() => setEditingId(null)} onUndo={setUndo} onChanged={refresh} />
+        </SlotDialog>
+      ) : null}
     </div>
   );
 }
@@ -132,7 +136,7 @@ function Slot({ label, number, ad, busy, onFile, onEdit }: { label: string; numb
       onDrop={(e) => { e.preventDefault(); setOver(false); const file = e.dataTransfer.files[0]; if (file && !busy) onFile(file); }}
     >
       <span className="flex items-center gap-0.5 text-[11px] text-slate-400"><Plus className="h-3.5 w-3.5" aria-hidden />{number}</span>
-      <input type="file" accept={ACCEPT} disabled={busy} aria-label={`Add to ${label}`} className="sr-only"
+      <input type="file" accept={AD_FILE_TYPES} disabled={busy} aria-label={`Add to ${label}`} className="sr-only"
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onFile(file); }} />
     </label>
   );

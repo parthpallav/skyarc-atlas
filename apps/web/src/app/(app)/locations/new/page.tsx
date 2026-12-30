@@ -78,6 +78,10 @@ export default function NewLocationPage() {
         onRemovePhoto={handleRemovePhoto}
         fileInputRef={fileInputRef}
         onError={setError}
+        onPhotoFailed={async (id) => {
+          await queryClient.invalidateQueries({ queryKey: ["locations"] });
+          router.push(`/locations/${id}/edit?tab=photos&photo=failed`);
+        }}
         onSuccess={async (id) => {
           await queryClient.invalidateQueries({ queryKey: ["locations"] });
           await queryClient.invalidateQueries({ queryKey: ["locations-map"] });

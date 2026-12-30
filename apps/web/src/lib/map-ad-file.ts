@@ -2,6 +2,8 @@
 import { MAP_AD_MAX_POSTER_CHARS, MAP_AD_MAX_VIDEO_SECONDS, mediaProblem } from "@skyarc/shared";
 import { fileToLogoDataUrl } from "./city3d-logo";
 
+export const AD_FILE_TYPES = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm";
+
 const POSTER_SIDE = 768;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 

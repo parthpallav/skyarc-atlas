@@ -1389,7 +1389,7 @@ export class ApiClient {
     locationId: string,
     fileBuffer: ArrayBuffer | Uint8Array,
     contentType: string,
-    view = "FRONT_OF_SCREEN"
+    view = "FRONT"
   ) {
     return this.request<unknown>(`/locations/${locationId}/assets/upload?view=${encodeURIComponent(view)}`, {
       method: "POST",
