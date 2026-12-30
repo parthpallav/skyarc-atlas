@@ -81,6 +81,7 @@ export default function LocationDetailPage() {
     isReadOnly,
     isClient,
     isInternal,
+    isSiteOperator,
     isAdmin,
     authUser,
     canViewClientPricing,
@@ -221,7 +222,7 @@ export default function LocationDetailPage() {
   const canEdit =
     Boolean(locationRecord) &&
     canEditLocation(locationRecord!) &&
-    (isOwned || isInternal);
+    (isOwned || isInternal || isSiteOperator);
   const isNetworkSite = isVendor && !isOwned;
   const demandAudience = isClient ? "client" : isVendor ? "vendor" : "internal";
 
@@ -232,6 +233,7 @@ export default function LocationDetailPage() {
   const gates = useMemo(
     () =>
       resolveLocationUiGates({
+        isSiteOperator,
         isClient,
         isVendor,
         isInternal,
@@ -245,6 +247,7 @@ export default function LocationDetailPage() {
         adtechBookingEnabled: adtechBooking,
       }),
     [
+      isSiteOperator,
       isClient,
       isVendor,
       isInternal,

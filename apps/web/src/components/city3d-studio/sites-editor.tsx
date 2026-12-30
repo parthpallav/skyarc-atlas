@@ -15,6 +15,7 @@ interface SitesEditorProps {
   icons: SiteIcons;
   activeId: string | null;
   loading?: boolean;
+  canChooseIcons?: boolean;
   onIconsChange: (next: Record<string, PoleKind>) => void;
   onFocus: (id: string) => void;
 }
@@ -22,7 +23,7 @@ interface SitesEditorProps {
 const KINDS = Object.keys(POLES) as PoleKind[];
 
 /** Every site in one list: find it, pick its marker design, set its position, and change its ads. */
-export function SitesEditor({ sites, icons, activeId, loading = false, onIconsChange, onFocus }: SitesEditorProps) {
+export function SitesEditor({ sites, icons, activeId, loading = false, canChooseIcons = true, onIconsChange, onFocus }: SitesEditorProps) {
   const [query, setQuery] = useState("");
   const [logoOpenId, setLogoOpenId] = useState<string | null>(null);
   const [positionOpenId, setPositionOpenId] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export function SitesEditor({ sites, icons, activeId, loading = false, onIconsCh
       <div>
         <h2 id="sites-heading" className="text-sm font-bold text-slate-900">Our sites</h2>
         <p className="mt-1 text-xs text-muted">
-          Pick how each site's marker looks and change its ads. Leave the design on <b>Automatic</b> and it follows the site's screens and size.
+          {canChooseIcons ? <>Pick how each site&apos;s marker looks and change its ads. Leave the design on <b>Automatic</b> and it follows the site&apos;s screens and size.</> : "Change each site's position and ads."}
         </p>
       </div>
       <label className="relative block">
@@ -75,7 +76,7 @@ export function SitesEditor({ sites, icons, activeId, loading = false, onIconsCh
                 </button>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                {canChooseIcons ? <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                   Marker design
                   <select
                     value={manual ? kind : ""}
@@ -87,8 +88,8 @@ export function SitesEditor({ sites, icons, activeId, loading = false, onIconsCh
                       <option key={k} value={k}>{iconKindLabel(k)}</option>
                     ))}
                   </select>
-                </label>
-                {manual ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Chosen by you</span> : null}
+                </label> : null}
+                {manual && canChooseIcons ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Chosen by you</span> : null}
                 <button
                   type="button"
                   aria-expanded={positionOpenId === site.id}

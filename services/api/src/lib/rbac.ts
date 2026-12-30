@@ -19,6 +19,7 @@ const readRoles: string[] = [
   UserRole.ADMIN,
   UserRole.MEDIA_PLANNER,
   UserRole.FIELD_OPERATOR,
+  UserRole.SITE_OPERATOR,
   UserRole.VENDOR,
   UserRole.CLIENT_VIEWER,
   UserRole.SALES,

@@ -53,24 +53,24 @@ export default function City3dPage() {
     [data],
   );
   const focused = sites.find((s) => s.id === focusId);
-  const { isInternal } = usePermissions();
+  const { canManageMap } = usePermissions();
   const [showLogos, setShowLogos] = useState(true);
-  const liveQuery = useLiveMapAds(isInternal);
+  const liveQuery = useLiveMapAds(canManageMap);
   const { data: config } = useCity3dConfig();
   // Our sites, then the highlighted places, all as hoardings.
   const mapSites: CitySite[] = useMemo(
     () => [
-      ...withIcons(withAds(sites, liveQuery.data ?? {}, isInternal && showLogos), config?.siteIcons ?? {}),
+      ...withIcons(withAds(sites, liveQuery.data ?? {}, canManageMap && showLogos), config?.siteIcons ?? {}),
       ...visiblePlaces(placesOnMap(config?.places ?? []), null).map((p) => ({
         id: `place:${p.id}`, name: p.name, latitude: p.latitude, longitude: p.longitude, logos: p.logo ? [p.logo] : [],
       })),
     ],
-    [sites, liveQuery.data, config?.places, config?.siteIcons, isInternal, showLogos],
+    [sites, liveQuery.data, config?.places, config?.siteIcons, canManageMap, showLogos],
   );
 
   return (
     <div>
-      <PageHeader title="Rajkot, simple map" description="The lighter map with junctions and flyovers. Drag to look around, tilt with two fingers or Ctrl and drag." action={<div className="flex gap-2">{isInternal ? <button type="button" aria-pressed={showLogos} onClick={() => setShowLogos((v) => !v)} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Brand logos: {showLogos ? "on" : "off"}</button> : null}<Link href="/city-3d" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Full 3D city</Link></div>} />
+      <PageHeader title="Rajkot, simple map" description="The lighter map with junctions and flyovers. Drag to look around, tilt with two fingers or Ctrl and drag." action={<div className="flex gap-2">{canManageMap ? <button type="button" aria-pressed={showLogos} onClick={() => setShowLogos((v) => !v)} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Brand logos: {showLogos ? "on" : "off"}</button> : null}<Link href="/city-3d" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">Full 3D city</Link></div>} />
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         {webgl === false ? (
           <div className="grid h-[62vh] min-h-[420px] place-items-center rounded-2xl bg-[#cfd8de] p-6 text-center lg:h-[calc(100dvh-15rem)]" role="alert">

@@ -3,6 +3,7 @@ import {
   canAccessAdmin,
   canAccessCampaigns,
   canAccessLocations,
+  isSiteOperator,
   canAccessOrganizationPage,
   canWriteLocation,
   getDefaultLandingPath,
@@ -31,6 +32,12 @@ export function canAccessRoute(user: StoredUser | null, pathname: string): boole
 
   if (pathname === "/account") {
     return true;
+  }
+
+  // Site operators work on sites and the city map only.
+  if (isSiteOperator(authUser)) {
+    if (pathname.startsWith("/locations/new")) return false;
+    return ["/locations", "/city-3d", "/admin/city-3d", "/map"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
   }
 
   if (pathname.startsWith("/admin/organizations") && !pathname.match(/^\/admin\/organizations\/[^/]+/)) {
@@ -105,6 +112,7 @@ export function roleLabel(role: UserRole | string): string {
   if (role === UserRole.ADMIN) return "Admin";
   if (role === UserRole.MEDIA_PLANNER) return "Media Planner";
   if (role === UserRole.FIELD_OPERATOR) return "Field Operator";
+  if (role === UserRole.SITE_OPERATOR) return "Site Operator";
   if (role === UserRole.VENDOR) return "Media owner";
   if (role === UserRole.VIEWER) return "Viewer (read-only)";
   if (role === UserRole.VENDOR_OPS) return "Vendor Ops (read-only)";

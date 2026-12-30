@@ -12,7 +12,7 @@ import {
   Settings,
   Users,
 } from "lucide-react";
-import { canAccessAdmin, canAccessCampaigns, isVendorRole } from "@skyarc/shared";
+import { canAccessAdmin, canAccessCampaigns, isSiteOperator, isVendorRole } from "@skyarc/shared";
 import type { StoredUser } from "./api";
 import { toAuthUser } from "./permissions";
 import { showAdtechBooking } from "./feature-flags";
@@ -36,6 +36,13 @@ export function getNavLinks(user: StoredUser | null): NavLink[] {
       ...(adtech ? [{ href: "/bookings", label: "Bookings", icon: CalendarCheck2 } as NavLink] : []),
       { href: "/organization", label: "My Organization", icon: Building2 },
       { href: "/map", label: "Map", icon: Map },
+    ];
+  }
+
+  if (isSiteOperator(user)) {
+    return [
+      { href: "/locations", label: "Locations", icon: MapPin },
+      { href: "/city-3d", label: "City 3D", icon: Box },
     ];
   }
 

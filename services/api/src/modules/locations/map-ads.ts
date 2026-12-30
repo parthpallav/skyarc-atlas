@@ -6,7 +6,7 @@ import {
   canWriteLocation,
   findClash,
   indiaDate,
-  isInternalUser,
+  canManageMapContent,
   mediaProblem,
   type AuthUser,
   type MapAdSpan,
@@ -44,7 +44,7 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
   }
 
   async function ownAd(user: AuthUser, params: unknown) {
-    if (!isInternalUser(user)) throw forbidden();
+    if (!canManageMapContent(user)) throw forbidden();
     const id = uuidSchema.parse((params as { id: string }).id);
     const ad = await prisma.mapAd.findFirst({ where: { id }, include: { screen: { include: { location: true } } } });
     if (!ad) throw notFound("Entry not found");
@@ -63,7 +63,7 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
   }
 
   fastify.get("/map-ads/live", auth, async (request) => {
-    if (!isInternalUser(request.user)) return success({});
+    if (!canManageMapContent(request.user)) return success({});
     const day = mapAdDaySchema.parse((request.query as { day?: string }).day) ?? indiaDate(Date.now());
     const rows = await prisma.mapAd.findMany({
       where: { deletedAt: null, startsOn: { lte: day }, OR: [{ endsOn: null }, { endsOn: { gte: day } }] },
@@ -86,7 +86,7 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
   });
 
   fastify.get("/locations/:id/map-ads", auth, async (request) => {
-    if (!isInternalUser(request.user)) throw forbidden();
+    if (!canManageMapContent(request.user)) throw forbidden();
     const id = uuidSchema.parse((request.params as { id: string }).id);
     const site = await prisma.location.findUnique({
       where: { id },
@@ -108,7 +108,7 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
   });
 
   fastify.post("/map-ads", auth, async (request) => {
-    if (!isInternalUser(request.user)) throw forbidden();
+    if (!canManageMapContent(request.user)) throw forbidden();
     const { poster, ...fields } = mapAdBodySchema.parse(request.body);
     const screen = await prisma.screen.findUnique({ where: { id: fields.screenId }, include: { location: true } });
     if (!screen) throw notFound("Screen not found");

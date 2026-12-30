@@ -36,6 +36,8 @@ export default function LocationEditPage() {
   const {
     canEditLocation,
     isInternal,
+    isSiteOperator,
+    canManageMap,
     isVendor,
     isClient,
     isAdmin,
@@ -101,7 +103,7 @@ export default function LocationEditPage() {
   const canEdit =
     Boolean(locationRecord) &&
     canEditLocation(locationRecord!) &&
-    (isOwned || isInternal);
+    (isOwned || isInternal || isSiteOperator);
 
   const showVendorDetailsFlag =
     (location?.showVendorDetails as boolean | undefined) !== false;
@@ -110,6 +112,7 @@ export default function LocationEditPage() {
   const gates = useMemo(
     () =>
       resolveLocationUiGates({
+        isSiteOperator,
         isClient,
         isVendor,
         isInternal,
@@ -123,6 +126,7 @@ export default function LocationEditPage() {
         adtechBookingEnabled: adtechBooking,
       }),
     [
+      isSiteOperator,
       isClient,
       isVendor,
       isInternal,
@@ -290,7 +294,7 @@ export default function LocationEditPage() {
           </section>
         ) : null}
 
-        {activeTab === "site" && gates.showEditSite && isInternal && !isReadOnly ? (
+        {activeTab === "site" && gates.showEditSite && canManageMap && !isReadOnly ? (
           <div className="mb-4">
             <section className="card-surface p-5">
               <h2 className="mb-2 text-sm font-bold text-slate-900">Ads on the map</h2>

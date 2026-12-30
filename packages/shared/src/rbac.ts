@@ -23,6 +23,7 @@ export function normalizeUserRole(role: string): UserRole {
     case UserRole.FIELD_OPERATOR:
     case UserRole.VENDOR:
     case UserRole.CLIENT_VIEWER:
+    case UserRole.SITE_OPERATOR:
       return role as UserRole;
     case UserRole.VENDOR_ADMIN:
     case UserRole.VENDOR_OPS:
@@ -47,6 +48,11 @@ export function isInternalUser(user: Pick<AuthUser, "role">): boolean {
     role === UserRole.ADMIN ||
     role === UserRole.MEDIA_PLANNER
   );
+}
+
+/** Who may see and change what is shown on the map: the team and site operators. */
+export function canManageMapContent(user: Pick<AuthUser, "role">): boolean {
+  return isInternalUser(user) || normalizedRole(user) === UserRole.SITE_OPERATOR;
 }
 
 export function isVendorUser(user: Pick<AuthUser, "role">): boolean {
@@ -132,7 +138,8 @@ export function canAccessLocations(user: Pick<AuthUser, "role">): boolean {
     isInternalUser(user) ||
     role === UserRole.VENDOR ||
     role === UserRole.FIELD_OPERATOR ||
-    role === UserRole.CLIENT_VIEWER
+    role === UserRole.CLIENT_VIEWER ||
+    role === UserRole.SITE_OPERATOR
   );
 }
 
@@ -160,6 +167,10 @@ export function canAccessLocation(user: AuthUser, location: LocationRecord): boo
 
   const role = normalizedRole(user);
 
+  if (role === UserRole.SITE_OPERATOR) {
+    return true;
+  }
+
   if (role === UserRole.FIELD_OPERATOR) {
     if (user.organizationId) {
       return location.organizationId === user.organizationId;
@@ -183,6 +194,10 @@ export function canWriteLocation(user: AuthUser, location: LocationRecord): bool
 
   if (role === UserRole.SUPERADMIN || role === UserRole.ADMIN) {
     return true;
+  }
+
+  if (role === UserRole.SITE_OPERATOR) {
+    return !location.archivedAt;
   }
 
   if (role === UserRole.VENDOR) {
@@ -227,7 +242,11 @@ export function getDefaultLandingPath(role: UserRole | string): string {
   if (normalized === UserRole.CLIENT_VIEWER) {
     return "/campaigns";
   }
-  if (normalized === UserRole.VENDOR || normalized === UserRole.FIELD_OPERATOR) {
+  if (
+    normalized === UserRole.VENDOR ||
+    normalized === UserRole.FIELD_OPERATOR ||
+    normalized === UserRole.SITE_OPERATOR
+  ) {
     return "/locations";
   }
   return "/login";

@@ -5,6 +5,7 @@ export const UserRole = {
   FIELD_OPERATOR: "FIELD_OPERATOR",
   VENDOR: "VENDOR",
   CLIENT_VIEWER: "CLIENT_VIEWER",
+  SITE_OPERATOR: "SITE_OPERATOR",
   /** @deprecated Use VENDOR */
   SALES: "SALES",
   /** @deprecated Use MEDIA_PLANNER */
