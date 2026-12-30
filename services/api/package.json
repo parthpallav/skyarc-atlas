@@ -23,6 +23,7 @@
     "@fastify/swagger-ui": "^5.2.0",
     "@prisma/client": "^6.1.0",
     "@skyarc/config": "workspace:*",
+    "@skyarc/inventory-sheet": "workspace:*",
     "@skyarc/shared": "workspace:*",
     "@skyarc/validation": "workspace:*",
     "argon2": "^0.41.1",

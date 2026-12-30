@@ -7,6 +7,8 @@ const schema = z.object({
   BRIDGE_INTERNAL_URL: z.string().url().default("http://127.0.0.1:3004"),
   ATLAS_INTERNAL_URL: z.string().url().default("http://127.0.0.1:3001"),
   WEB_APP_URL: z.string().url().default("http://localhost:3000"),
+  ATLAS_SERVICE_TOKEN: z.string().min(16).optional(),
+  OPS_WHATSAPP_E164: z.string().optional(),
   PULSE_PORT: z.coerce.number().default(3003),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

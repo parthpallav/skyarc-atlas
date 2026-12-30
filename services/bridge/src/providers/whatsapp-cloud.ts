@@ -61,6 +61,69 @@ async function uploadMedia(env: BridgeEnv, buffer: Buffer, mimeType: string): Pr
   return json.id;
 }
 
+export type InboundWhatsAppDocument = {
+  fromE164: string;
+  providerMessageId: string;
+  mediaId: string;
+  filename: string;
+  mimeType: string;
+};
+
+export function extractInboundDocument(payload: unknown): InboundWhatsAppDocument | null {
+  const root = payload as {
+    entry?: Array<{
+      changes?: Array<{
+        value?: {
+          messages?: Array<{
+            from?: string;
+            id?: string;
+            type?: string;
+            document?: { id?: string; filename?: string; mime_type?: string };
+          }>;
+        };
+      }>;
+    }>;
+  };
+  const message = root.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
+  if (!message || message.type !== "document" || !message.document?.id || !message.from || !message.id) {
+    return null;
+  }
+  return {
+    fromE164: message.from.replace(/\D/g, ""),
+    providerMessageId: message.id,
+    mediaId: message.document.id,
+    filename: message.document.filename || "inventory.csv",
+    mimeType: message.document.mime_type || "application/octet-stream",
+  };
+}
+
+export async function downloadWhatsAppMedia(
+  env: BridgeEnv,
+  mediaId: string
+): Promise<{ bytes: Buffer; mimeType: string }> {
+  if (!whatsappConfigured(env)) {
+    throw new Error("WhatsApp media download needs WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID");
+  }
+  const metaRes = await fetch(`https://graph.facebook.com/v21.0/${mediaId}`, {
+    headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+  });
+  if (!metaRes.ok) {
+    throw new Error(`WhatsApp media lookup failed: ${metaRes.status} ${await metaRes.text()}`);
+  }
+  const meta = (await metaRes.json()) as { url?: string; mime_type?: string };
+  if (!meta.url) throw new Error("WhatsApp media lookup missing url");
+  const fileRes = await fetch(meta.url, {
+    headers: { Authorization: `Bearer ${env.WHATSAPP_TOKEN}` },
+  });
+  if (!fileRes.ok) {
+    throw new Error(`WhatsApp media download failed: ${fileRes.status}`);
+  }
+  return {
+    bytes: Buffer.from(await fileRes.arrayBuffer()),
+    mimeType: meta.mime_type || "application/octet-stream",
+  };
+}
+
 export async function sendWhatsAppMessage(
   env: BridgeEnv,
   input: WhatsAppSendInput

@@ -53,6 +53,8 @@ export default function AdminOrganizationDetailPage() {
   const [newUserName, setNewUserName] = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [whatsappLabel, setWhatsappLabel] = useState("");
 
   const { data: org, isLoading } = useQuery({
     queryKey: ["organization", id],
@@ -109,6 +111,46 @@ export default function AdminOrganizationDetailPage() {
     },
     onError: (err) => {
       setActionError(err instanceof Error ? err.message : "Failed to generate reset link");
+    },
+  });
+
+  const { data: whatsappLinks } = useQuery({
+    queryKey: ["whatsapp-links", id],
+    enabled: org?.type === "VENDOR",
+    queryFn: async () => {
+      const client = createWebApiClient();
+      const result = await client.listVendorWhatsAppLinks(id);
+      return result.data;
+    },
+  });
+
+  const addWhatsAppMutation = useMutation({
+    mutationFn: async () => {
+      const client = createWebApiClient();
+      return client.addVendorWhatsAppLink(id, {
+        e164: whatsappNumber.trim(),
+        label: whatsappLabel.trim() || undefined,
+      });
+    },
+    onSuccess: async () => {
+      setWhatsappNumber("");
+      setWhatsappLabel("");
+      setActionSuccess("WhatsApp number linked.");
+      setActionError("");
+      await queryClient.invalidateQueries({ queryKey: ["whatsapp-links", id] });
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : "Failed to link WhatsApp number");
+    },
+  });
+
+  const removeWhatsAppMutation = useMutation({
+    mutationFn: async (linkId: string) => {
+      const client = createWebApiClient();
+      return client.removeVendorWhatsAppLink(id, linkId);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["whatsapp-links", id] });
     },
   });
 
@@ -431,6 +473,51 @@ export default function AdminOrganizationDetailPage() {
             </div>
             ) : null}
           </section>
+
+          {org.type === "VENDOR" ? (
+            <section className="card-surface p-6 space-y-4">
+              <h2 className="text-base font-bold text-slate-900">WhatsApp inventory numbers</h2>
+              <p className="text-xs text-muted">
+                A linked number can send this vendor’s CSV or Excel sheet. Atlas updates only this vendor’s inventory.
+              </p>
+              <ul className="space-y-2">
+                {(whatsappLinks ?? []).map((link) => (
+                  <li key={link.id} className="flex items-center justify-between gap-2 text-xs border border-slate-100 rounded-lg px-3 py-2">
+                    <span className="font-mono">{link.e164}{link.label ? ` · ${link.label}` : ""}</span>
+                    <button
+                      type="button"
+                      className="text-red-700 font-semibold"
+                      onClick={() => removeWhatsAppMutation.mutate(link.id)}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <input
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  placeholder="WhatsApp number"
+                  className="rounded-lg border border-violet-200 px-3 py-2 text-xs"
+                />
+                <input
+                  value={whatsappLabel}
+                  onChange={(e) => setWhatsappLabel(e.target.value)}
+                  placeholder="Label (optional)"
+                  className="rounded-lg border border-violet-200 px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  className="btn-primary text-xs px-4 py-2 disabled:opacity-50"
+                  disabled={addWhatsAppMutation.isPending || whatsappNumber.trim().length < 8}
+                  onClick={() => addWhatsAppMutation.mutate()}
+                >
+                  Link number
+                </button>
+              </div>
+            </section>
+          ) : null}
 
           {/* Section 2: Request Inventory Availability Update (vendors only) */}
           {org.type !== "CLIENT" ? (

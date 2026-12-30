@@ -22,6 +22,7 @@ import { mapLogoRoutes } from "./modules/locations/map-logos.js";
 import { presenceBatchRoutes } from "./modules/locations/presence-batch.js";
 import { mapAdRoutes } from "./modules/locations/map-ads.js";
 import { inventoryRoutes } from "./modules/inventory/routes.js";
+import { vendorSheetRoutes } from "./modules/inventory/vendor-sheet-routes.js";
 import { campaignRoutes, mediaPlanRoutes } from "./modules/media-plans/routes.js";
 import { bookingRoutes } from "./modules/booking/routes.js";
 import { deviceRoutes } from "./modules/devices/routes.js";
@@ -65,6 +66,7 @@ export async function buildApp() {
       // Registered as a plugin so its file parsers stay inside it.
       await api.register(mapAdRoutes, { storage });
       await inventoryRoutes(api);
+      await vendorSheetRoutes(api);
       await campaignRoutes(api, ai);
       await mediaPlanRoutes(api, env);
       await bookingRoutes(api);

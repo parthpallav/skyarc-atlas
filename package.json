@@ -23,7 +23,8 @@
     "orbit:dev": "pnpm --filter @skyarc/orbit-cloud dev",
     "orbit:db:push": "pnpm --filter @skyarc/orbit-cloud db:push",
     "db:backfill-screen-codes": "tsx prisma/backfill-screen-codes.ts",
-    "orbit:e2e": "tsx scripts/orbit-e2e-smoke.ts"
+    "orbit:e2e": "tsx scripts/orbit-e2e-smoke.ts",
+    "vendor-sheet:e2e": "tsx scripts/vendor-sheet-e2e.ts"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.716.0",

@@ -38,6 +38,17 @@ Webhook URL (public HTTPS): `https://<your-bridge-host>/webhooks/whatsapp`
 
 When WhatsApp credentials are unset, Bridge runs in **dry-run** mode (messages logged, no Meta API calls).
 
+Vendor inventory sheets: a linked WhatsApp number can send a CSV or `.xlsx`. Bridge hands the document to Pulse, Pulse asks Atlas to full-replace that vendor’s inventory, and price changes are also sent to `OPS_WHATSAPP_E164`. Pulse calls Atlas with `ATLAS_SERVICE_TOKEN`.
+
+Dry-run end-to-end check, with Postgres up:
+
+```bash
+pnpm exec tsx scripts/vendor-sheet-e2e.ts
+```
+
+The end-to-end script also covers a booked site that has no flight or campaign in Atlas: reserved status, a booked window, and a blocked window.
+
+
 ## Local dev
 
 ```bash
