@@ -2,6 +2,7 @@
 
 /** A site's screens and slots. Drop a file on a slot to put it on the map; click a filled slot to change it. */
 import { useState } from "react";
+import { DEFAULT_HOARDING_LOGO } from "@/lib/hoarding-icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Undo2 } from "lucide-react";
 import { MAP_LOGO_DEFAULT_SECONDS, MAP_LOGO_MAX_SLOTS, indiaDate, isLiveOn } from "@skyarc/shared";
@@ -135,7 +136,9 @@ function Slot({ label, number, ad, busy, onFile, onEdit }: { label: string; numb
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const file = e.dataTransfer.files[0]; if (file && !busy) onFile(file); }}
     >
-      <span className="flex items-center gap-0.5 text-[11px] text-slate-400"><Plus className="h-3.5 w-3.5" aria-hidden />{number}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={DEFAULT_HOARDING_LOGO} alt="" className="absolute inset-0 m-auto max-h-[70%] max-w-[70%] object-contain opacity-30" />
+      <span className="absolute bottom-0 left-0 flex items-center gap-0.5 px-1 text-[11px] text-slate-500"><Plus className="h-3.5 w-3.5" aria-hidden />{number}</span>
       <input type="file" accept={AD_FILE_TYPES} disabled={busy} aria-label={`Add to ${label}`} className="sr-only"
         onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) onFile(file); }} />
     </label>

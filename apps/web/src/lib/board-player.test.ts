@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_HOARDING_LOGO } from "./hoarding-icon";
 import { boardFaces, pickAnimated, postersBySite, slotNow, withAds, type LiveAds } from "./board-player";
 
-const slot = (poster: string, seconds = 10) => ({ id: poster, slot: 1, brandName: poster, poster, seconds, fit: "fit" as const, mediaType: null });
+const slot = (poster: string, seconds = 10, number = 1) => ({ id: poster, slot: number, brandName: poster, poster, seconds, fit: "fit" as const, mediaType: null });
 const screens = [
-  { screenId: "a", label: "A", slots: [slot("mango"), slot("kiwi", 20)] },
+  { screenId: "a", label: "A", slots: [slot("mango"), slot("kiwi", 20, 2)] },
   { screenId: "b", label: "B", slots: [] },
 ];
 
@@ -20,6 +21,21 @@ describe("boardFaces", () => {
     const faces = boardFaces("vshape", { screens: undefined, logos: ["x", "y"] });
     expect(faces.map((f) => f.map((s) => s.src))).toEqual([["x", "y"], ["y", "x"]]);
     expect(boardFaces("wide", {})).toEqual([[]]);
+  });
+});
+
+describe("empty slots", () => {
+  const srcs = (slotCount: number | undefined, slots: ReturnType<typeof slot>[]) =>
+    boardFaces("wide", { screens: [{ screenId: "a", label: "A", slotCount, slots }] })[0].map((s) => s.src);
+  it("show the Skyarc logo in their own turn", () => {
+    expect(srcs(3, [slot("mango", 10, 2)])).toEqual([DEFAULT_HOARDING_LOGO, "mango", DEFAULT_HOARDING_LOGO]);
+  });
+  it("show it on a screen with nothing booked", () => {
+    const faces = boardFaces("vshape", { screens: [screens[0], { ...screens[1], slotCount: 2 }] });
+    expect(faces[1].map((s) => s.src)).toEqual([DEFAULT_HOARDING_LOGO, DEFAULT_HOARDING_LOGO]);
+  });
+  it("include the gaps before a filled slot when the server sends no count", () => {
+    expect(srcs(undefined, [slot("mango", 10, 2)])).toEqual([DEFAULT_HOARDING_LOGO, "mango"]);
   });
 });
 

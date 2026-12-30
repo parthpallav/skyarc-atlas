@@ -62,13 +62,16 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
     }
   }
 
+  const slotCountOf = (screen: { inventories: { slotCapacity: number }[] }) =>
+    Math.max(1, ...screen.inventories.map((i) => i.slotCapacity));
+
   fastify.get("/map-ads/live", auth, async (request) => {
     if (!canManageMapContent(request.user)) return success({});
     const day = mapAdDaySchema.parse((request.query as { day?: string }).day) ?? indiaDate(Date.now());
     const rows = await prisma.mapAd.findMany({
       where: { deletedAt: null, startsOn: { lte: day }, OR: [{ endsOn: null }, { endsOn: { gte: day } }] },
       orderBy: { slot: "asc" },
-      include: { screen: { include: { location: { select: { id: true, screens: { select: { id: true, label: true } } } } } } },
+      include: { screen: { include: { location: { select: { id: true, screens: { select: { id: true, label: true, inventories: { select: { slotCapacity: true } } } } } } } } },
     });
     const sites = Object.fromEntries(
       rows.map(({ screen: { location } }) => [
@@ -77,6 +80,7 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
           screens: [...location.screens].sort(byLabel).map((s) => ({
             screenId: s.id,
             label: s.label,
+            slotCount: slotCountOf(s),
             slots: rows.filter((r) => r.screenId === s.id).map(view),
           })),
         },
@@ -101,7 +105,7 @@ export async function mapAdRoutes(fastify: FastifyInstance, { storage }: { stora
       screens: [...site.screens].sort(byLabel).map((s) => ({
         screenId: s.id,
         label: s.label,
-        slotCount: Math.max(1, ...s.inventories.map((i) => i.slotCapacity)),
+        slotCount: slotCountOf(s),
       })),
       ads: rows.map(view),
     });

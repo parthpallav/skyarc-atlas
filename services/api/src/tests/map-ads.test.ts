@@ -93,12 +93,13 @@ describe("map ads: files", () => {
 describe("map ads: what is live", () => {
   it("groups live entries by site, with screens in label order", async () => {
     db.mapAd.findMany.mockResolvedValue([
-      { ...row, screen: { id, label: "A", location: { id: "L1", screens: [{ id: "s2", label: "B" }, { id, label: "A" }] } } },
+      { ...row, screen: { id, label: "A", location: { id: "L1", screens: [{ id: "s2", label: "B", inventories: [] }, { id, label: "A", inventories: [{ slotCapacity: 6 }, { slotCapacity: 2 }] }] } } },
     ]);
     const res = await call("MEDIA_PLANNER", "GET", "/map-ads/live?day=2027-01-15");
     const where = db.mapAd.findMany.mock.calls[0][0].where;
     expect(where).toMatchObject({ deletedAt: null, startsOn: { lte: "2027-01-15" } });
     expect(res.json().data.L1.screens.map((s: { label: string }) => s.label)).toEqual(["A", "B"]);
+    expect(res.json().data.L1.screens.map((s: { slotCount: number }) => s.slotCount)).toEqual([6, 1]);
     expect(res.json().data.L1.screens[0].slots[0]).toMatchObject({ slot: 1, poster, mediaType: null, brandName: "Mango" });
   });
 });

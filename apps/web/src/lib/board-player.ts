@@ -1,7 +1,7 @@
 /** What each face of a marker shows, and keeping its canvas painted as slots change. */
 import { MAP_LOGO_DEFAULT_SECONDS } from "@skyarc/shared";
 import { POLES, type ArtworkFit, type PoleKind } from "./hoarding";
-import { loadParts, paintHoarding } from "./hoarding-icon";
+import { DEFAULT_HOARDING_LOGO, loadParts, paintHoarding } from "./hoarding-icon";
 import { loadMedia, type MediaPlayer } from "./map-ad-media";
 import { slotAt } from "./logo-slots";
 
@@ -17,6 +17,8 @@ export interface LiveSlot {
 export interface LiveScreen {
   screenId: string;
   label: string;
+  /** How many slots the screen has; missing from an older API. */
+  slotCount?: number;
   slots: LiveSlot[];
 }
 export type LiveAds = Record<string, { screens: LiveScreen[] }>;
@@ -46,11 +48,21 @@ const toBoardSlot = (a: LiveSlot): BoardSlot => ({
   ...(a.mediaType ? { media: { id: a.id, type: a.mediaType } } : {}),
 });
 
+/** Every slot of the screen in order; one with nothing booked shows the Skyarc logo. */
+function screenSlots({ slots, slotCount = 0 }: LiveScreen): BoardSlot[] {
+  const count = Math.max(slotCount, ...slots.map((a) => a.slot));
+  const empty: BoardSlot = { src: DEFAULT_HOARDING_LOGO, seconds: MAP_LOGO_DEFAULT_SECONDS, fit: "fit" };
+  return Array.from({ length: count }, (_, i) => {
+    const booked = slots.find((a) => a.slot === i + 1);
+    return booked ? toBoardSlot(booked) : empty;
+  });
+}
+
 /** One list of slots per face. Screens win; a marker without any uses plain logos, such as a highlighted place's. */
 export function boardFaces(kind: PoleKind, site: { screens?: LiveScreen[]; logos?: readonly string[]; fit?: ArtworkFit }): BoardSlot[][] {
   const faces = POLES[kind].screens.map((_, i) => i);
   const { screens, logos = [], fit = "fit" } = site;
-  if (screens?.some((s) => s.slots.length)) return faces.map((i) => screens[i % screens.length].slots.map(toBoardSlot));
+  if (screens?.some((s) => s.slots.length)) return faces.map((i) => screenSlots(screens[i % screens.length]));
   return faces.map((i) =>
     logos.map((_, n) => ({ src: logos[(n + i) % logos.length], seconds: MAP_LOGO_DEFAULT_SECONDS, fit })),
   );
