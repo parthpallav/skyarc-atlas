@@ -13,6 +13,7 @@ import {
   maxBytesForContentType,
 } from "@skyarc/shared";
 import { createWebApiClient } from "@/lib/api";
+import { preparePhoto } from "@/lib/location-photo";
 import { LocationImage } from "@/components/location-image";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,9 @@ export function LocationPhotoEditor({ locationId }: LocationPhotoEditorProps) {
     mutationFn: async ({ view, file }: { view: PhotoView; file: File }) => {
       const client = createWebApiClient();
       const contentType = resolveUploadContentType(file);
-      return client.uploadLocationPhoto(locationId, view, file, contentType);
+      if (isVideoContentType(contentType)) return client.uploadLocationPhoto(locationId, view, file, contentType);
+      const photo = await preparePhoto(file);
+      return client.uploadLocationPhoto(locationId, view, photo, photo.type || contentType);
     },
     onMutate: ({ view }) => {
       setUploadingView(view);

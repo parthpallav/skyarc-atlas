@@ -283,6 +283,9 @@ export default function LocationEditPage() {
         {activeTab === "photos" && gates.showEditPhotos ? (
           <section className="card-surface p-5 sm:p-6">
             <h2 className="mb-4 font-semibold text-slate-900">Site photos</h2>
+            {searchParams.get("photo") === "failed" ? (
+              <p role="alert" className="mb-3 text-sm font-medium text-rose-700">The site was created, but its photo was not saved. Add it here.</p>
+            ) : null}
             <LocationPhotoEditor locationId={id} />
           </section>
         ) : null}

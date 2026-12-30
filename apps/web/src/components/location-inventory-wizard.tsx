@@ -1,5 +1,6 @@
 "use client";
 
+import { preparePhoto } from "@/lib/location-photo";
 import { useMemo, useState } from "react";
 import {
   InventoryClass,
@@ -65,6 +66,7 @@ export function LocationInventoryWizard({
   fileInputRef,
   onSuccess,
   onError,
+  onPhotoFailed,
   /** Edit: allow saving site/geo without adding a new face. */
   allowSiteOnlySave = false,
 }: {
@@ -77,6 +79,8 @@ export function LocationInventoryWizard({
   fileInputRef?: React.RefObject<HTMLInputElement | null>;
   onSuccess: (locationId: string) => void;
   onError: (message: string) => void;
+  /** The site was saved but its photo was not. */
+  onPhotoFailed?: (locationId: string) => void;
   allowSiteOnlySave?: boolean;
 }) {
   const markets = useMemo(() => listMarketCities(), []);
@@ -206,6 +210,8 @@ export function LocationInventoryWizard({
       let locationId = initial?.id;
 
       if (mode === "create" || !locationId) {
+        // Shrink before creating the site, so an unreadable photo stops here and nothing is half done.
+        const photo = photoFile ? await preparePhoto(photoFile) : null;
         const res = await client.createLocation({
           name: name.trim(),
           latitude: lat,
@@ -221,17 +227,13 @@ export function LocationInventoryWizard({
         });
         locationId = (res.data as { id: string }).id;
 
-        if (photoFile) {
+        if (photo) {
           try {
-            const buffer = await photoFile.arrayBuffer();
-            await client.uploadLocationAssetDirect(
-              locationId,
-              buffer,
-              photoFile.type || "image/jpeg",
-              "FRONT_OF_SCREEN"
-            );
+            await client.uploadLocationAssetDirect(locationId, await photo.arrayBuffer(), photo.type || "image/jpeg", "FRONT");
           } catch (assetErr) {
-            console.warn("Photo upload warning:", assetErr);
+            console.error("The site photo was not saved", assetErr);
+            if (onPhotoFailed) return onPhotoFailed(locationId);
+            throw assetErr;
           }
         }
       } else {
